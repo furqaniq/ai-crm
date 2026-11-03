@@ -2,6 +2,8 @@
 
 Single source of truth for build progress. Each issue in `issues/` is implemented as a **tracer-bullet vertical slice**: one behavior test → minimal implementation → repeat, then a short refactor pass. An issue is only marked **done** when its acceptance criteria pass and its tests are green.
 
+Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The repository was created through the Composio CLI; commits and pushes use git with the authenticated `gh` credential so there is one clean history.
+
 ## Status legend
 
 | Status | Meaning |
@@ -60,4 +62,5 @@ Append one entry per finished issue. Commit and push happen through the Composio
 
 - A blocked issue stays `todo` until every blocker is `done`.
 - Never refactor while red; get to green first.
-- If an issue reveals a missing design decision, record it under Notes before changing behavior.
+- If an issue reveals a missing design decision, record it here before changing behavior.
+- After each completed issue: mark it `done`, add a TDD cycle line and a completion-log entry here, then commit and push with `git add -A && git commit -m "feat(<issue>): <summary>" && git push origin main`.
