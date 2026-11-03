@@ -1,0 +1,82 @@
+- generic [active] [ref=e1]:
+  - complementary [ref=e2]:
+    - generic [ref=e3]: Relay
+    - navigation "Modules" [ref=e6]:
+      - link "Dashboard" [ref=e7] [cursor=pointer]:
+        - /url: crm.html
+      - link "Leads" [ref=e13] [cursor=pointer]:
+        - /url: crm.html#leads
+      - link "Pipelines" [ref=e17] [cursor=pointer]:
+        - /url: crm.html#pipeline
+      - link "Bookings" [ref=e22] [cursor=pointer]:
+        - /url: crm.html#bookings
+      - link "AI Agent" [ref=e26] [cursor=pointer]:
+        - /url: agent.html
+    - generic [ref=e29]:
+      - generic [aria-hidden] [ref=e30]: AM
+      - generic [ref=e31]:
+        - strong [ref=e32]: Amina Malik
+        - text: Manager
+  - generic [ref=e33]:
+    - banner [ref=e34]:
+      - heading "AI Agent" [level=1] [ref=e35]
+      - generic [ref=e36]:
+        - generic [ref=e37]: Grounded in CRM data
+        - button "New chat" [ref=e39] [cursor=pointer]
+    - region "Conversation with Relay" [ref=e40]:
+      - generic [ref=e41]:
+        - generic [ref=e42]:
+          - paragraph [ref=e44]: I'm Relay. Ask me anything about your leads, deals, or bookings — I read your CRM data, and I'll ask before changing anything.
+          - paragraph [ref=e46]: Which leads have had no activity in 14 days?
+          - generic [ref=e47]:
+            - paragraph [ref=e48]: "Three leads qualify: Voss & Co (14 days), Brightpath Media (19 days), and Lakeside Freight (21 days)."
+            - paragraph [ref=e49]: Brightpath and Lakeside are both still in early stages — I can draft re-engagement emails for them.
+          - paragraph [ref=e51]: Draft one for Brightpath, and move Kestrel Labs to Negotiation.
+          - paragraph [ref=e53]: Draft ready for Brightpath Media — open it from the lead when you want to review. The stage change is waiting on the right; nothing happens until you apply it.
+        - generic [ref=e54]:
+          - generic "Suggested prompts" [ref=e55]:
+            - button "Summarize Kestrel Labs" [ref=e56] [cursor=pointer]
+            - button "Which deals are at risk this week?" [ref=e57] [cursor=pointer]
+            - button "Draft a follow-up for Voss & Co" [ref=e58] [cursor=pointer]
+            - button "Explain the score for Lakeside Freight" [ref=e59] [cursor=pointer]
+          - generic [ref=e60]:
+            - generic [ref=e61]: Ask Relay
+            - textbox "Ask Relay" [ref=e62]:
+              - /placeholder: Ask Relay about your leads, deals, or bookings…
+            - button "Send" [ref=e63] [cursor=pointer]
+          - paragraph [ref=e64]: Enter to send · Relay proposes changes and waits for your confirmation
+      - complementary "Pending changes and log" [ref=e65]:
+        - generic [ref=e66]:
+          - generic [ref=e67]:
+            - heading "Waiting on you" [level=2] [ref=e68]
+            - generic [ref=e69]: 1 change
+          - generic [ref=e70]:
+            - paragraph [ref=e71]: Move Kestrel Labs to Negotiation
+            - generic [ref=e72]:
+              - generic [ref=e73]:
+                - term [ref=e74]: Stage
+                - definition [ref=e75]: Proposal → Negotiation
+              - generic [ref=e76]:
+                - term [ref=e77]: Probability
+                - definition [ref=e78]: 65% → 75%
+              - generic [ref=e79]:
+                - term [ref=e80]: Note added
+                - definition [ref=e81]: Buyer confirmed budget; proposal reviewed twice this week.
+            - generic [ref=e82]:
+              - button "Apply change" [ref=e83] [cursor=pointer]
+              - button "Dismiss" [ref=e84] [cursor=pointer]
+            - paragraph [ref=e85]: Logged as an AI interaction with your name against it.
+        - generic [ref=e86]:
+          - generic [ref=e87]:
+            - heading "Interaction log" [level=2] [ref=e88]
+            - generic [ref=e89]: Today
+          - generic [ref=e90]:
+            - generic [ref=e91]:
+              - generic [ref=e92]: Move Kestrel Labs to Negotiation
+              - generic [ref=e93]: 09:44 · Awaiting confirmation
+            - generic [ref=e94]:
+              - generic [ref=e95]: Draft follow-up for Brightpath Media
+              - generic [ref=e96]: 09:43 · Draft created
+            - generic [ref=e97]:
+              - generic [ref=e98]: Which leads have had no activity in 14 days?
+              - generic [ref=e99]: 09:41 · Read query

@@ -1,0 +1,63 @@
+# Spine — AI CRM build tracker
+
+Single source of truth for build progress. Each issue in `issues/` is implemented as a **tracer-bullet vertical slice**: one behavior test → minimal implementation → repeat, then a short refactor pass. An issue is only marked **done** when its acceptance criteria pass and its tests are green.
+
+## Status legend
+
+| Status | Meaning |
+|--------|---------|
+| `todo` | Not started |
+| `wip` | In progress (TDD cycles underway) |
+| `done` | Acceptance criteria met, tests green, committed and pushed |
+
+## Progress
+
+| # | Issue | Type | Blocked by | Status | Commit |
+|---|-------|------|-----------|--------|--------|
+| 001 | Bootable stack | AFK | — | `todo` | — |
+| 002 | Auth + shell | AFK | 001 | `todo` | — |
+| 003 | RBAC + users + settings | AFK | 002 | `todo` | — |
+| 004 | Leads CRUD | AFK | 003 | `todo` | — |
+| 005 | Lead capture + duplicates | AFK | 004 | `todo` | — |
+| 006 | Lead scoring | AFK | 004 | `todo` | — |
+| 007 | Lead enrichment | AFK | 006 | `todo` | — |
+| 008 | Pipelines + stages | AFK | 002 | `todo` | — |
+| 009 | Opportunities kanban | AFK | 008 | `todo` | — |
+| 010 | Lead → opportunity conversion | AFK | 004, 009 | `todo` | — |
+| 011 | Activities | AFK | 004, 009 | `todo` | — |
+| 012 | Bookings calendar + reminders | AFK | 002 | `todo` | — |
+| 013 | Availability engine | AFK | 012 | `todo` | — |
+| 014 | Public booking link | AFK | 012, 013 | `todo` | — |
+| 015 | Dashboard | AFK | 009, 011, 012 | `todo` | — |
+| 016 | AI insights | AFK | 009, 011 | `todo` | — |
+| 017 | AI Agent core | AFK | 004, 009 | `todo` | — |
+| 018 | Agent capabilities | AFK | 017 | `todo` | — |
+| 019 | Agent writes + confirmation | AFK | 017, 009 | `todo` | — |
+| 020 | Composer slash commands | AFK | 017, 018, 019 | `todo` | — |
+| 021 | `/cron` recurring activity | AFK | 011, 020 | `todo` | — |
+| 022 | `/model` admin preference | AFK | 003, 017, 020 | `todo` | — |
+| 023 | Polish states + responsive | AFK | 009, 012, 017 | `todo` | — |
+| 024 | Playwright E2E | AFK | 010, 014, 019, 020 | `todo` | — |
+| 025 | `user-flows.html` | AFK | 023 | `todo` | — |
+
+## TDD cycle log
+
+One line per red→green cycle: `issue · behavior · result`.
+
+| Date | Issue | Behavior | Result |
+|------|-------|----------|--------|
+| — | — | — | — |
+
+## Completion log
+
+Append one entry per finished issue. Commit and push happen through the Composio CLI immediately after the entry is written.
+
+| Date | Issue | Summary | Commit / push |
+|------|-------|---------|---------------|
+| — | — | — | — |
+
+## Notes
+
+- A blocked issue stays `todo` until every blocker is `done`.
+- Never refactor while red; get to green first.
+- If an issue reveals a missing design decision, record it under Notes before changing behavior.

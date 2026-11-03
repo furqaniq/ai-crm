@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>AI Agent — Relay CRM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body class="app app--agent">
+  <aside class="rail">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Relay</span>
+    </div>
+
+    <nav class="nav" aria-label="Modules">
+      <a href="crm.html">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/>
+          <rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/>
+        </svg>
+        Dashboard
+      </a>
+      <a href="crm.html#leads">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <circle cx="7" cy="5" r="2.6"/>
+          <path d="M2 14c0-2.9 2.3-4.6 5-4.6s5 1.7 5 4.6"/>
+        </svg>
+        Leads
+      </a>
+      <a href="crm.html#pipeline">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <rect x="2" y="3" width="3.2" height="10"/><rect x="6.4" y="3" width="3.2" height="7"/><rect x="10.8" y="3" width="3.2" height="4.5"/>
+        </svg>
+        Pipelines
+      </a>
+      <a href="crm.html#bookings">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <rect x="2" y="3" width="12" height="11"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/>
+        </svg>
+        Bookings
+      </a>
+      <a href="agent.html" aria-current="page">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <path d="M2 3h12v8H7l-3.2 3V11H2z"/>
+        </svg>
+        AI Agent
+      </a>
+    </nav>
+
+    <div class="rail-user">
+      <span class="owner" aria-hidden="true">AM</span>
+      <span>
+        <strong>Amina Malik</strong>
+        <small>Manager</small>
+      </span>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <h1 class="page-title">AI Agent</h1>
+      <div class="topbar-actions">
+        <span class="agent-status"><span class="agent-status-mark" aria-hidden="true"></span> Grounded in CRM data</span>
+        <button class="btn btn--ghost btn--sm" type="button" id="new-chat">New chat</button>
+      </div>
+    </header>
+
+    <section class="agent-module" aria-label="Conversation with Relay">
+      <div class="thread-col">
+        <div class="thread" id="thread">
+          <div class="msg msg--agent">
+            <p>I'm Relay. Ask me anything about your leads, deals, or bookings — I read your CRM data, and I'll ask before changing anything.</p>
+          </div>
+          <div class="msg msg--user">
+            <p>Which leads have had no activity in 14 days?</p>
+          </div>
+          <div class="msg msg--agent">
+            <p>Three leads qualify: <b>Voss &amp; Co</b> (14 days), <b>Brightpath Media</b> (19 days), and <b>Lakeside Freight</b> (21 days).</p>
+            <p>Brightpath and Lakeside are both still in early stages — I can draft re-engagement emails for them.</p>
+          </div>
+          <div class="msg msg--user">
+            <p>Draft one for Brightpath, and move Kestrel Labs to Negotiation.</p>
+          </div>
+          <div class="msg msg--agent">
+            <p>Draft ready for Brightpath Media — open it from the lead when you want to review. The stage change is waiting on the right; nothing happens until you apply it.</p>
+          </div>
+        </div>
+
+        <div class="composer-area">
+          <div class="chips" aria-label="Suggested prompts">
+            <button class="chip" type="button">Summarize Kestrel Labs</button>
+            <button class="chip" type="button">Which deals are at risk this week?</button>
+            <button class="chip" type="button">Draft a follow-up for Voss &amp; Co</button>
+            <button class="chip" type="button">Explain the score for Lakeside Freight</button>
+          </div>
+          <form class="composer" id="composer">
+            <label class="sr-only" for="prompt">Ask Relay</label>
+            <input id="prompt" name="prompt" type="text" autocomplete="off" placeholder="Ask Relay about your leads, deals, or bookings…">
+            <button class="btn" type="submit">Send</button>
+          </form>
+          <p class="composer-note">Enter to send · Relay proposes changes and waits for your confirmation</p>
+        </div>
+      </div>
+
+      <aside class="agent-side" aria-label="Pending changes and log">
+        <div>
+          <div class="panel-head">
+            <h2 class="panel-title">Waiting on you</h2>
+            <span class="panel-meta">1 change</span>
+          </div>
+          <div class="proposal-card" id="proposal">
+            <p class="proposal-title">Move Kestrel Labs to Negotiation</p>
+            <dl class="proposal-diff">
+              <div class="proposal-line">
+                <dt>Stage</dt>
+                <dd>Proposal → Negotiation</dd>
+              </div>
+              <div class="proposal-line">
+                <dt>Probability</dt>
+                <dd><span class="mono">65%</span> → <span class="mono">75%</span></dd>
+              </div>
+              <div class="proposal-line">
+                <dt>Note added</dt>
+                <dd>Buyer confirmed budget; proposal reviewed twice this week.</dd>
+              </div>
+            </dl>
+            <div class="proposal-actions">
+              <button class="btn btn--sm" type="button" id="apply-change">Apply change</button>
+              <button class="btn btn--ghost btn--sm" type="button" id="dismiss-change">Dismiss</button>
+            </div>
+            <p class="proposal-note">Logged as an AI interaction with your name against it.</p>
+          </div>
+        </div>
+
+        <div>
+          <div class="panel-head">
+            <h2 class="panel-title">Interaction log</h2>
+            <span class="panel-meta">Today</span>
+          </div>
+          <div class="ilog" id="ilog">
+            <div class="ilog-item">
+              <div class="ilog-text">Move Kestrel Labs to Negotiation</div>
+              <div class="ilog-meta"><span class="mono">09:44</span> · Awaiting confirmation</div>
+            </div>
+            <div class="ilog-item">
+              <div class="ilog-text">Draft follow-up for Brightpath Media</div>
+              <div class="ilog-meta"><span class="mono">09:43</span> · Draft created</div>
+            </div>
+            <div class="ilog-item">
+              <div class="ilog-text">Which leads have had no activity in 14 days?</div>
+              <div class="ilog-meta"><span class="mono">09:41</span> · Read query</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      var thread = document.getElementById("thread");
+      var composer = document.getElementById("composer");
+      var input = document.getElementById("prompt");
+      var ilog = document.getElementById("ilog");
+      var proposal = document.getElementById("proposal");
+      var replyIndex = 0;
+      var replies = [
+        "Checked your CRM: three leads have had no activity in 14 days — Voss &amp; Co, Brightpath Media, and Lakeside Freight. I can draft re-engagement emails for any of them.",
+        "Kestrel Labs sits in Proposal at <b>$96,000</b>, score 84. It has been static for 19 days; similar deals average 13. Recommended next action: confirm budget and push to Negotiation.",
+        "Northwind Supply is your hottest open deal — score 91, <span class=\"mono\">$184,000</span>, in Negotiation. The buyer opened your proposal three times this week; a same-day follow-up call is the best next step.",
+        "Voss &amp; Co scored 58 because engagement is weak: one web-form submit, no reply in 14 days, and no linked opportunity yet. Source quality and missing firmographics keep the score from climbing."
+      ];
+
+      function timeNow() {
+        var d = new Date();
+        return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+      }
+
+      function addMsg(kind, html) {
+        var el = document.createElement("div");
+        el.className = "msg msg--" + kind;
+        el.innerHTML = "<p>" + html + "</p>";
+        thread.appendChild(el);
+        thread.scrollTop = thread.scrollHeight;
+        return el;
+      }
+
+      function addLog(text, meta) {
+        var item = document.createElement("div");
+        item.className = "ilog-item";
+        item.innerHTML =
+          '<div class="ilog-text">' + text + "</div>" +
+          '<div class="ilog-meta"><span class="mono">' + timeNow() + "</span> · " + meta + "</div>";
+        ilog.insertBefore(item, ilog.firstChild);
+      }
+
+      function send(text) {
+        if (!text) return;
+        addMsg("user", text.replace(/</g, "&lt;"));
+        addLog(text.replace(/</g, "&lt;"), "Sent");
+        input.value = "";
+        input.focus();
+
+        var thinking = addMsg("agent", "Reading your CRM…");
+        window.setTimeout(function () {
+          thinking.querySelector("p").innerHTML = replies[replyIndex % replies.length];
+          replyIndex += 1;
+          addLog("Agent reply", "Answered");
+          thread.scrollTop = thread.scrollHeight;
+        }, 550);
+      }
+
+      composer.addEventListener("submit", function (e) {
+        e.preventDefault();
+        send(input.value.trim());
+      });
+
+      document.querySelectorAll(".chip").forEach(function (chip) {
+        chip.addEventListener("click", function () {
+          send(chip.textContent.trim());
+        });
+      });
+
+      document.getElementById("apply-change").addEventListener("click", function () {
+        proposal.innerHTML =
+          '<p class="proposal-title">Change applied</p>' +
+          '<p class="proposal-note">Kestrel Labs moved to Negotiation. Logged as an AI interaction with your name against it.</p>';
+        addLog("Applied: Kestrel Labs → Negotiation", "Applied");
+      });
+
+      document.getElementById("dismiss-change").addEventListener("click", function () {
+        proposal.innerHTML =
+          '<p class="proposal-title">Change dismissed</p>' +
+          '<p class="proposal-note">Kestrel Labs stays in Proposal. Nothing was modified.</p>';
+        addLog("Dismissed: Kestrel Labs stage change", "Dismissed");
+      });
+
+      document.getElementById("new-chat").addEventListener("click", function () {
+        thread.innerHTML = "";
+        addMsg("agent", "New chat started. Ask me anything about your leads, deals, or bookings.");
+        input.focus();
+      });
+    })();
+  </script>
+</body>
+</html>

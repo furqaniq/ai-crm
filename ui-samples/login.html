@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Sign in — Relay CRM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main class="gate">
+    <section class="gate-left">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">Relay</span>
+      </div>
+
+      <div>
+        <h1 class="gate-title">Every deal on one track.</h1>
+        <p class="gate-sub">Relay keeps leads, pipeline, and bookings in one place, with an agent that drafts follow-ups and flags what needs your attention.</p>
+
+        <div class="track" aria-hidden="true">
+          <div class="track-line"></div>
+          <ol class="stations">
+            <li>New</li>
+            <li>Qualified</li>
+            <li>Proposal</li>
+            <li>Negotiation</li>
+            <li>Won</li>
+          </ol>
+          <div class="runner">Harborline Goods · $58,000</div>
+        </div>
+      </div>
+
+      <div class="demo">
+        <div class="demo-caption">Demo accounts</div>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Role</th>
+              <th scope="col">Email</th>
+              <th scope="col">Password</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Admin</td>
+              <td class="mono">admin@demo.com</td>
+              <td class="mono">Demo@1234</td>
+            </tr>
+            <tr>
+              <td>Manager</td>
+              <td class="mono">manager@demo.com</td>
+              <td class="mono">Demo@1234</td>
+            </tr>
+            <tr>
+              <td>Sales rep</td>
+              <td class="mono">rep@demo.com</td>
+              <td class="mono">Demo@1234</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="gate-right">
+      <form class="form" action="#" method="post">
+        <h2 class="form-title">Sign in</h2>
+        <p class="form-meta">Use the demo accounts listed on the left.</p>
+
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="email" placeholder="you@company.com" required>
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required>
+        </div>
+
+        <label class="check">
+          <input type="checkbox" name="remember">
+          Keep me signed in
+        </label>
+
+        <button class="btn btn--block" type="submit">Sign in</button>
+
+        <div class="form-foot">
+          <a href="#">Forgot password?</a>
+        </div>
+
+        <p class="form-hint">Need an account? Ask your admin to invite you from Settings → People.</p>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

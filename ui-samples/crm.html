@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Dashboard — Relay CRM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body class="app">
+  <aside class="rail">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Relay</span>
+    </div>
+
+    <nav class="nav" aria-label="Modules">
+      <a href="crm.html" aria-current="page">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/>
+          <rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/>
+        </svg>
+        Dashboard
+      </a>
+      <a href="#leads">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <circle cx="7" cy="5" r="2.6"/>
+          <path d="M2 14c0-2.9 2.3-4.6 5-4.6s5 1.7 5 4.6"/>
+        </svg>
+        Leads
+      </a>
+      <a href="#pipeline">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <rect x="2" y="3" width="3.2" height="10"/><rect x="6.4" y="3" width="3.2" height="7"/><rect x="10.8" y="3" width="3.2" height="4.5"/>
+        </svg>
+        Pipelines
+      </a>
+      <a href="#bookings">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <rect x="2" y="3" width="12" height="11"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/>
+        </svg>
+        Bookings
+      </a>
+      <a href="#agent">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <path d="M2 3h12v8H7l-3.2 3V11H2z"/>
+        </svg>
+        AI Agent
+      </a>
+    </nav>
+
+    <div class="rail-user">
+      <span class="owner" aria-hidden="true">AM</span>
+      <span>
+        <strong>Amina Malik</strong>
+        <small>Manager</small>
+      </span>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <h1 class="page-title">Dashboard</h1>
+      <div class="topbar-actions">
+        <label class="sr-only" for="search">Search leads and deals</label>
+        <input class="search" id="search" type="search" placeholder="Search leads and deals">
+        <label class="sr-only" for="range">Date range</label>
+        <select class="select" id="range">
+          <option>Last 30 days</option>
+          <option>Last 7 days</option>
+          <option>This quarter</option>
+          <option>This year</option>
+        </select>
+        <button class="btn btn--sm" type="button">Add lead</button>
+      </div>
+    </header>
+
+    <section class="kpis" aria-label="Key numbers, last 30 days">
+      <div class="kpi">
+        <div class="kpi-label">Open pipeline</div>
+        <p class="kpi-value">$1.24M</p>
+        <div class="kpi-note"><span class="delta--up">+8.4%</span> against the previous 30 days</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">New leads</div>
+        <p class="kpi-value">128</p>
+        <div class="kpi-note"><span class="delta--up">+12</span> against the previous 30 days</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Conversion rate</div>
+        <p class="kpi-value">31%</p>
+        <div class="kpi-note"><span class="delta--down">−2 pts</span> against the previous 30 days</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Meetings this week</div>
+        <p class="kpi-value">24</p>
+        <div class="kpi-note">Next at <span class="mono">09:30</span> with Northwind Supply</div>
+      </div>
+    </section>
+
+    <div class="band">
+      <section class="panel" aria-labelledby="funnel-title">
+        <div class="panel-head">
+          <h2 class="panel-title" id="funnel-title">Value by stage</h2>
+          <span class="panel-meta">Last 30 days</span>
+        </div>
+        <div class="funnel">
+          <div class="funnel-row">
+            <span>New</span>
+            <span class="funnel-bar"><span style="width:100%"></span></span>
+            <span class="funnel-val mono">$412k</span>
+          </div>
+          <div class="funnel-row">
+            <span>Qualified</span>
+            <span class="funnel-bar"><span style="width:75%"></span></span>
+            <span class="funnel-val mono">$308k</span>
+          </div>
+          <div class="funnel-row">
+            <span>Proposal</span>
+            <span class="funnel-bar"><span style="width:64%"></span></span>
+            <span class="funnel-val mono">$264k</span>
+          </div>
+          <div class="funnel-row">
+            <span>Negotiation</span>
+            <span class="funnel-bar"><span style="width:46%"></span></span>
+            <span class="funnel-val mono">$189k</span>
+          </div>
+          <div class="funnel-row funnel-row--won">
+            <span>Won</span>
+            <span class="funnel-bar"><span style="width:17%"></span></span>
+            <span class="funnel-val mono">$71k</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="bookings" aria-labelledby="bookings-title">
+        <div class="panel-head">
+          <h2 class="panel-title" id="bookings-title">Today</h2>
+          <span class="panel-meta">4 meetings</span>
+        </div>
+        <div class="bookings">
+          <div class="booking">
+            <span class="booking-when mono">09:30</span>
+            <span>
+              <span class="booking-title">Discovery call</span>
+              <span class="booking-who">Maya Chen, Northwind Supply</span>
+            </span>
+            <span class="status">Confirmed</span>
+          </div>
+          <div class="booking">
+            <span class="booking-when mono">11:00</span>
+            <span>
+              <span class="booking-title">Product demo</span>
+              <span class="booking-who">Jonas Reed, Kestrel Labs</span>
+            </span>
+            <span class="status">Confirmed</span>
+          </div>
+          <div class="booking">
+            <span class="booking-when mono">14:15</span>
+            <span>
+              <span class="booking-title">Follow-up</span>
+              <span class="booking-who">Priya Nair, Harborline Goods</span>
+            </span>
+            <span class="status status--flag">Needs reschedule</span>
+          </div>
+          <div class="booking">
+            <span class="booking-when mono">16:30</span>
+            <span>
+              <span class="booking-title">Contract review</span>
+              <span class="booking-who">Tomas Voss, Voss &amp; Co</span>
+            </span>
+            <span class="status">Confirmed</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="insights-title">
+        <div class="panel-head">
+          <h2 class="panel-title" id="insights-title">What the agent found</h2>
+          <span class="panel-meta">4 new</span>
+        </div>
+        <div class="insights">
+          <div class="insight">
+            <span class="insight-mark" aria-hidden="true"></span>
+            <div>
+              <p class="insight-text"><b>Kestrel Labs</b> has sat in Proposal for 19 days — 6 days longer than similar deals.</p>
+              <a class="insight-action" href="#pipeline">Open deal</a>
+            </div>
+          </div>
+          <div class="insight">
+            <span class="insight-mark" aria-hidden="true"></span>
+            <div>
+              <p class="insight-text"><b>Brightpath Media</b> and <b>Lakeside Freight</b> have had no activity for over two weeks.</p>
+              <a class="insight-action" href="#leads">See leads</a>
+            </div>
+          </div>
+          <div class="insight">
+            <span class="insight-mark insight-mark--info" aria-hidden="true"></span>
+            <div>
+              <p class="insight-text"><b>Northwind Supply</b> opened your proposal three times this week.</p>
+              <a class="insight-action" href="#pipeline">Open deal</a>
+            </div>
+          </div>
+          <div class="insight">
+            <span class="insight-mark insight-mark--won" aria-hidden="true"></span>
+            <div>
+              <p class="insight-text"><b>Harborline Goods</b> moved to Proposal yesterday — value up $14,000.</p>
+              <a class="insight-action" href="#pipeline">Open deal</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="sec" id="pipeline" aria-labelledby="pipeline-title">
+      <div class="sec-head">
+        <h2 id="pipeline-title">Pipeline</h2>
+        <div class="sec-tools">
+          <label class="sr-only" for="owner-filter">Owner</label>
+          <select class="select" id="owner-filter">
+            <option>All owners</option>
+            <option>Amina Malik</option>
+            <option>Sam Okafor</option>
+            <option>Unassigned</option>
+          </select>
+          <label class="sr-only" for="quarter-filter">Period</label>
+          <select class="select" id="quarter-filter">
+            <option>This quarter</option>
+            <option>Next quarter</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="board-scroll">
+        <div class="board">
+          <div class="stage">
+            <div class="stage-head">
+              <div class="stage-name">New</div>
+              <div class="stage-meta">2 deals · <span class="mono">$20,600</span></div>
+            </div>
+            <div class="stage-list">
+              <article class="ticket">
+                <div class="ticket-name">Lakeside Freight</div>
+                <div class="ticket-row">
+                  <span class="ticket-value mono">$12,400</span>
+                  <span class="owner" title="Sam Okafor">SO</span>
+                </div>
+                <div class="ticket-row">
+                  <span class="ticket-score">
+                    Score
+                    <span class="ticks" aria-label="Score 39 of 100"><i class="on"></i><i></i><i></i><i></i><i></i></span>
+                    <span class="mono">39</span>
+                  </span>
+                </div>
+              </article>
+              <article class="ticket">
+                <div class="ticket-name">Trellis Works</div>
+                <div class="ticket-row">
+                  <span class="ticket-value mono">$8,200</span>
+                  <span class="owner" title="Sam Okafor">SO</span>
+                </div>
+                <div class="ticket-row">
+                  <span class="ticket-score">
+                    Score
+                    <span class="ticks" aria-label="Score 52 of 100"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span>
+                    <span class="mono">52</span>
+                  </span>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <div class="stage">
+            <div class="stage-head">
+              <div class="stage-name">Qualified</div>
+              <div class="stage-meta">2 deals · <span class="mono">$55,500</span></div>
+            </div>
+            <div class="stage-list">
+              <article class="ticket">
+                <div class="ticket-name">Brightpath Media</div>
+                <div class="ticket-row">
+                  <span class="ticket-value mono">$24,000</span>
+                  <span class="owner" title="Sam Okafor">SO</span>
+                </div>
+                <div class="ticket-row">
+                  <span class="ticket-score">
+                    Score
+                    <span class="ticks" aria-label="Score 46 of 100"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span>
+                    <span class="mono">46</span>
+                  </span>
+                </div>
+              </article>
+              <article class="ticket">
+                <div class="ticket-name">Quarry Hill Ltd</div>
+                <div class="ticket-row">
+                  <span class="ticket-value mono">$31,500</span>
+                  <span class="owner" title="Amina Malik">AM</span>
+                </div>
+                <div class="ticket-row">
+                  <span class="ticket-score">
+                    Score
+                    <span class="ticks" aria-label="Score 63 of 100"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span>
+                    <span class="mono">63</span>
+                  </span>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <div class="stage">
+            <div class="stage-head">
+              <div class="stage-name">Proposal</div>
+              <div class="stage-meta">2 deals · <span class="mono">$154,000</span></div>
+            </div>
+            <div class="stage-list">
+              <article class="ticket ticket--hot">
+                <div class="ticket-name">Kestrel Labs</div>
+                <div class="ticket-row">
+                  <span class="ticket-value mono">$96,000</span>
+                  <span class="owner" title="Amina Malik">AM</span>
+                </div>
+                <div class="ticket-row">
+                  <span class="ticket-score">
+                    Score
+                    <span class="ticks" aria-label="Score 84 of 100"><i class="on hot"></i><i class="on hot"></i><i class="on hot"></i><i class="on hot"></i><i></i></span>
+                    <span class="mono">84</span>
+                  </span>
+                </div>
+              </article>
+              <article class="ticket ticket--hot">
+                <div class="ticket-name">Harborline Goods</div>
+                <div class="ticket-row">
+                  <span class="ticket-value mono">$58,000</span>
+                  <span class="owner" title="Amina Malik">AM</span>
+                </div>
+                <div class="ticket-row">
+                  <span class="ticket-score">
+                    Score
+                    <span class="ticks" aria-label="Score 71 of 100"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>
+                    <span class="mono">71</span>
+                  </span>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <div class="stage">
+            <div class="stage-head">
+              <div class="stage-name">Negotiation</div>
+              <div class="stage-meta">2 deals · <span class="mono">$231,500</span></div>
+            </div>
+            <div class="stage-list">
+              <article class="ticket ticket--hot">
+                <div class="ticket-name">Northwind Supply</div>
+                <div class="ticket-row">
+                  <span class="ticket-value mono">$184,000</span>
+                  <span class="owner" title="Amina Malik">AM</span>
+                </div>
+                <div class="ticket-row">
+                  <span class="ticket-score">
+                    Score
+                    <span class="ticks" aria-label="Score 91 of 100"><i class="on hot"></i><i class="on hot"></i><i class="on hot"></i><i class="on hot"></i><i class="on hot"></i></span>
+                    <span class="mono">91</span>
+                  </span>
+                </div>
+              </article>
+              <article class="ticket">
+                <div class="ticket-name">Mistral Print</div>
+                <div class="ticket-row">
+                  <span class="ticket-value mono">$47,500</span>
+                  <span class="owner" title="Sam Okafor">SO</span>
+                </div>
+                <div class="ticket-row">
+                  <span class="ticket-score">
+                    Score
+                    <span class="ticks" aria-label="Score 66 of 100"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span>
+                    <span class="mono">66</span>
+                  </span>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <div class="stage">
+            <div class="stage-head">
+              <div class="stage-name">Won</div>
+              <div class="stage-meta">2 deals · <span class="mono">$100,800</span></div>
+            </div>
+            <div class="stage-list">
+              <article class="ticket ticket--won">
+                <div class="ticket-name">Ardent Labs</div>
+                <div class="ticket-row">
+                  <span class="ticket-value mono">$71,000</span>
+                  <span class="owner" title="Amina Malik">AM</span>
+                </div>
+                <div class="ticket-row">
+                  <span class="ticket-score">
+                    <span class="status">Won 28 Oct</span>
+                  </span>
+                </div>
+              </article>
+              <article class="ticket ticket--won">
+                <div class="ticket-name">Sable Interiors</div>
+                <div class="ticket-row">
+                  <span class="ticket-value mono">$29,800</span>
+                  <span class="owner" title="Sam Okafor">SO</span>
+                </div>
+                <div class="ticket-row">
+                  <span class="ticket-score">
+                    <span class="status">Won 21 Oct</span>
+                  </span>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="leads" aria-labelledby="leads-title">
+      <div class="sec-head">
+        <h2 id="leads-title">Leads needing follow-up</h2>
+        <a class="sec-link" href="#">View all leads</a>
+      </div>
+      <div class="table-scroll">
+        <table class="lead-table">
+          <thead>
+            <tr>
+              <th scope="col">Lead</th>
+              <th scope="col">Source</th>
+              <th scope="col">Last activity</th>
+              <th scope="col" class="col-score">Score</th>
+              <th scope="col">Owner</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <div class="lead-name">Kestrel Labs</div>
+                <div class="lead-sub">jonas.reed@kestrel.example</div>
+              </td>
+              <td>Referral</td>
+              <td>2 days ago</td>
+              <td>
+                <span class="ticks" aria-label="Score 84 of 100"><i class="on hot"></i><i class="on hot"></i><i class="on hot"></i><i class="on hot"></i><i></i></span>
+                <span class="mono" style="font-size:13px"> 84</span>
+              </td>
+              <td>
+                <span class="lead-owner"><span class="owner" aria-hidden="true">AM</span> A. Malik</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <div class="lead-name">Harborline Goods</div>
+                <div class="lead-sub">p.nair@harborline.example</div>
+              </td>
+              <td>Outbound</td>
+              <td>4 days ago</td>
+              <td>
+                <span class="ticks" aria-label="Score 71 of 100"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>
+                <span class="mono" style="font-size:13px"> 71</span>
+              </td>
+              <td>
+                <span class="lead-owner"><span class="owner" aria-hidden="true">AM</span> A. Malik</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <div class="lead-name">Voss &amp; Co</div>
+                <div class="lead-sub">t.voss@voss.example</div>
+              </td>
+              <td>Web form</td>
+              <td>14 days ago</td>
+              <td>
+                <span class="ticks" aria-label="Score 58 of 100"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span>
+                <span class="mono" style="font-size:13px"> 58</span>
+              </td>
+              <td>
+                <span class="lead-owner"><span class="owner" aria-hidden="true">SO</span> S. Okafor</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <div class="lead-name">Brightpath Media</div>
+                <div class="lead-sub">hello@brightpath.example</div>
+              </td>
+              <td>Web form</td>
+              <td>19 days ago</td>
+              <td>
+                <span class="ticks" aria-label="Score 46 of 100"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span>
+                <span class="mono" style="font-size:13px"> 46</span>
+              </td>
+              <td>
+                <span class="lead-owner"><span class="owner" aria-hidden="true">SO</span> S. Okafor</span>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <div class="lead-name">Lakeside Freight</div>
+                <div class="lead-sub">dispatch@lakeside.example</div>
+              </td>
+              <td>Import</td>
+              <td>21 days ago</td>
+              <td>
+                <span class="ticks" aria-label="Score 39 of 100"><i class="on"></i><i></i><i></i><i></i><i></i></span>
+                <span class="mono" style="font-size:13px"> 39</span>
+              </td>
+              <td><span class="lead-unassigned">Unassigned</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="sec" id="agent" aria-labelledby="agent-title">
+      <div class="sec-head">
+        <h2 id="agent-title">Ask Relay</h2>
+        <span class="sec-note">Changes apply only after you confirm them</span>
+      </div>
+      <div class="agent-grid">
+        <div class="thread">
+          <div class="msg msg--user">
+            <p>Which leads have had no activity in 14 days?</p>
+          </div>
+          <div class="msg msg--agent">
+            <p>Three leads qualify: <b>Voss &amp; Co</b> (14 days), <b>Brightpath Media</b> (19 days), and <b>Lakeside Freight</b> (21 days).</p>
+            <p>Brightpath and Lakeside are both still in early stages — I can draft re-engagement emails for them.</p>
+          </div>
+          <div class="msg msg--user">
+            <p>Draft one for Brightpath, and move Kestrel Labs to Negotiation.</p>
+          </div>
+          <div class="msg msg--agent">
+            <p>Draft ready for Brightpath Media — open it from the lead when you want to review. The stage change is on the right; nothing happens until you apply it.</p>
+          </div>
+        </div>
+
+        <div class="proposal">
+          <div class="panel-head">
+            <h3 class="panel-title">Waiting on you</h3>
+            <span class="panel-meta">1 change</span>
+          </div>
+          <div class="proposal-card">
+            <p class="proposal-title">Move Kestrel Labs to Negotiation</p>
+            <dl class="proposal-diff">
+              <div class="proposal-line">
+                <dt>Stage</dt>
+                <dd>Proposal → Negotiation</dd>
+              </div>
+              <div class="proposal-line">
+                <dt>Probability</dt>
+                <dd><span class="mono">65%</span> → <span class="mono">75%</span></dd>
+              </div>
+              <div class="proposal-line">
+                <dt>Note added</dt>
+                <dd>Buyer confirmed budget; proposal reviewed twice this week.</dd>
+              </div>
+            </dl>
+            <div class="proposal-actions">
+              <button class="btn btn--sm" type="button">Apply change</button>
+              <button class="btn btn--ghost btn--sm" type="button">Dismiss</button>
+            </div>
+            <p class="proposal-note">Logged as an AI interaction with your name against it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>
