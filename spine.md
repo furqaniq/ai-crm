@@ -23,7 +23,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 005 | Lead capture + duplicates | AFK | 004 | `done` | `feat(005)` |
 | 006 | Lead scoring | AFK | 004 | `done` | `feat(006)` |
 | 007 | Lead enrichment | AFK | 006 | `done` | `feat(007)` |
-| 008 | Pipelines + stages | AFK | 002 | `todo` | — |
+| 008 | Pipelines + stages | AFK | 002 | `done` | `feat(008)` |
 | 009 | Opportunities kanban | AFK | 008 | `todo` | — |
 | 010 | Lead → opportunity conversion | AFK | 004, 009 | `todo` | — |
 | 011 | Activities | AFK | 004, 009 | `todo` | — |
@@ -86,6 +86,11 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 007 | Enrichment endpoint logs the interaction and leaves the lead untouched; accept applies through the guarded update path | green |
 | 2026-11-04 | 007 | Model failures return `502` with a safe message and log a failed interaction | green |
 | 2026-11-04 | 007 | UI smoke: suggestions with before/after diff, confidence, accept, and dismiss | green |
+| 2026-11-04 | 008 | Admins create pipelines with stages; managers and reps are refused creation | green |
+| 2026-11-04 | 008 | Managers rename pipelines, add/rename stages, set probabilities, and duplicate names are refused | green |
+| 2026-11-04 | 008 | Reordering persists positions and rejects missing, repeated, or foreign stage ids | green |
+| 2026-11-04 | 008 | Exactly one default pipeline is enforced; default deletion and unsetting are refused | green |
+| 2026-11-04 | 008 | UI smoke: create, rename, add, reorder, promote default, restore default, delete | green |
 
 ## Completion log
 
@@ -100,6 +105,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 005 | Lead capture: public `POST /public/leads` + `/capture` page with abuse protection, authenticated `POST /leads/capture`, duplicate email/phone warnings with explicit override | `feat(005)` |
 | 2026-11-04 | 006 | Lead scoring: deterministic pure rubric, quality bands and reasons, persisted on create/update and via `POST /leads/:id/score`, score panel with ticks + explanation in the lead UI | `feat(006)` |
 | 2026-11-04 | 007 | Lead enrichment: per-field AI suggestions with confidence and diff, accept/dismiss UI, `ai_interactions` logging, guarded accept path; leads gain `company_domain`, `industry`, `company_size` | `feat(007)` |
+| 2026-11-04 | 008 | Pipelines + stages: multiple pipelines with one default, ordered stages with probabilities, atomic reorder, deletion guards, seeded Sales pipeline, configuration UI | `feat(008)` |
 
 ## Notes
 
@@ -130,3 +136,9 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 007 suggestions are limited to `company_domain`, `phone` (normalization), and missing `industry` / `company_size`; no-op values are dropped, confidence is normalized to `low | medium | high`, and at most five suggestions are returned.
 - 007 requests log `enrichment_request` (action `suggested` or `failed`); accepting logs `enrichment_accept` (action `accepted`) and calls `LeadsService.update`, so visibility and RBAC are unchanged. Nothing is auto-applied.
 - 007 adds migration `005_lead_enrichment.sql` with the firmographic columns and `ai_interactions`; the Docker backend reaches a host model via `host.docker.internal` (`extra_hosts`).
+- 008 adds migration `006_pipelines.sql`: `pipelines` (case-insensitive unique name, partial unique default) and `stages` (case-insensitive unique name per pipeline, positive positions with a deferred uniqueness constraint, probability 0–100).
+- 008 roles follow the 003 policy: every role reads; admins create/delete pipelines; admins and managers update pipelines and configure stages; reps see a read-only configuration. Stage operations authorize against `update pipeline` so managers can fully configure an existing pipeline.
+- 008 endpoints: `GET /pipelines` (paginated `{ items, total, limit, offset }`), `GET /pipelines/:id`, `POST /pipelines` (requires at least one stage), `PATCH /pipelines/:id`, `DELETE /pipelines/:id`, `POST /pipelines/:id/stages`, `PATCH /pipelines/:id/stages/:stageId`, and `PUT /pipelines/:id/stages/order` with `{ stage_ids }`.
+- 008 enforces exactly one default: promoting demotes the previous default transactionally, the current default cannot be unset (`409 default_required`), and the default cannot be deleted (`409 default_pipeline`). Pipeline deletion also refuses when linked opportunities exist (`409 pipeline_in_use`; active once issue `009` creates the table).
+- 008 seed creates the generic `Sales pipeline` default with five stages (New, Qualified, Proposal, Negotiation, Closing). Stage removal is out of this slice; deleting a pipeline cascades its stages.
+- 008 UI is a two-pane configuration page: pipeline list, editable name, default promotion, stage table with row saves and up/down reordering, add-stage form, and admin-only create/delete.

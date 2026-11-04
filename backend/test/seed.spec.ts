@@ -41,4 +41,29 @@ describe('demo seed', () => {
     );
     expect(valid).toEqual([true, true, true]);
   });
+
+  it('seeds one default pipeline with ordered stages', async () => {
+    await runSeed(pool);
+
+    const pipelines = await pool.query<{
+      id: string;
+      name: string;
+      is_default: boolean;
+    }>('SELECT id, name, is_default FROM pipelines');
+
+    expect(pipelines.rows).toHaveLength(1);
+    expect(pipelines.rows[0]).toMatchObject({
+      name: 'Sales pipeline',
+      is_default: true,
+    });
+
+    const stages = await pool.query<{ position: number }>(
+      'SELECT position FROM stages WHERE pipeline_id = $1 ORDER BY position',
+      [pipelines.rows[0].id],
+    );
+
+    expect(stages.rows.map((stage) => stage.position)).toEqual([
+      1, 2, 3, 4, 5,
+    ]);
+  });
 });

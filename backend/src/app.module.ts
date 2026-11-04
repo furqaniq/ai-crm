@@ -6,6 +6,7 @@ import { ErrorEnvelopeFilter } from './common/error-envelope.filter';
 import { DatabaseModule } from './database/database.module';
 import { HealthController } from './health/health.controller';
 import { LeadsModule } from './leads/leads.module';
+import { PipelinesModule } from './pipelines/pipelines.module';
 import { SettingsModule } from './settings/settings.module';
 import { UsersModule } from './users/users.module';
 
@@ -16,6 +17,7 @@ import { UsersModule } from './users/users.module';
     UsersModule,
     SettingsModule,
     LeadsModule,
+    PipelinesModule,
   ],
   controllers: [HealthController],
   providers: [

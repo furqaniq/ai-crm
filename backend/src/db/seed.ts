@@ -12,6 +12,17 @@ const DEMO_USERS = [
   { email: 'rep@demo.com', name: 'Demo Sales Rep', role: 'rep' },
 ] as const;
 
+const DEFAULT_PIPELINE = {
+  name: 'Sales pipeline',
+  stages: [
+    ['New', 10],
+    ['Qualified', 30],
+    ['Proposal', 55],
+    ['Negotiation', 80],
+    ['Closing', 95],
+  ] as [string, number][],
+};
+
 const DEFAULT_SETTINGS: [string, unknown][] = [
   ['org_name', 'Relay'],
   ['timezone', 'UTC'],
@@ -34,6 +45,25 @@ export async function runSeed(pool: Pool): Promise<void> {
        ON CONFLICT (email) DO NOTHING`,
       [user.email, passwordHash, user.name, user.role],
     );
+  }
+
+  const pipelines = await pool.query<{ id: string }>(
+    `INSERT INTO pipelines (name, is_default)
+     SELECT $1, true
+     WHERE NOT EXISTS (SELECT 1 FROM pipelines)
+     ON CONFLICT DO NOTHING
+     RETURNING id`,
+    [DEFAULT_PIPELINE.name],
+  );
+
+  if (pipelines.rows[0]) {
+    for (const [index, [name, probability]] of DEFAULT_PIPELINE.stages.entries()) {
+      await pool.query(
+        `INSERT INTO stages (pipeline_id, name, position, probability)
+         VALUES ($1, $2, $3, $4)`,
+        [pipelines.rows[0].id, name, index + 1, probability],
+      );
+    }
   }
 
   for (const [key, value] of DEFAULT_SETTINGS) {
