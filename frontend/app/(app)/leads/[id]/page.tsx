@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { apiFetch } from '@/lib/api';
+import { ActivityPanel } from '@/components/activity-panel';
 import {
   formatDate,
   formatDateTime,
@@ -643,8 +644,8 @@ export default function LeadDetailPage() {
 
       <section className="sec">
         <div className="sec-head">
-          <h2>Timeline</h2>
-          <span className="sec-note">Activity history</span>
+          <h2>Record history</h2>
+          <span className="sec-note">Created and updated events</span>
         </div>
 
         <ol className="lead-timeline">
@@ -659,6 +660,8 @@ export default function LeadDetailPage() {
           ))}
         </ol>
       </section>
+
+      <ActivityPanel relatedType="lead" relatedId={lead.id} />
 
       {!lead.archived_at && (
       <section className="sec">

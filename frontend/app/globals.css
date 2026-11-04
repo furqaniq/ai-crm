@@ -1604,3 +1604,88 @@ a { color: var(--cobalt); text-underline-offset: 2px; }
   .convert-panel { align-items: flex-start; flex-direction: column; }
   .convert-actions { width: 100%; }
 }
+
+/* ---------- activities ---------- */
+
+.activity-form {
+  display: grid;
+  gap: 14px;
+  padding: 20px 28px 22px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--white);
+}
+.activity-form .form-row { grid-template-columns: 120px minmax(0, 1fr) 220px; }
+.activity-form textarea { min-height: 58px; }
+.activity-list { list-style: none; margin: 0; padding: 0; }
+.activity-item {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 20px;
+  padding: 18px 28px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--white);
+}
+.activity-item:last-child { border-bottom: 0; }
+.activity-item--overdue {
+  border-left: 3px solid var(--signal);
+  padding-left: 25px;
+}
+.activity-item--done { background: color-mix(in srgb, var(--paper) 55%, var(--white)); }
+.activity-type {
+  align-self: start;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-top: 2px solid var(--ink);
+  padding-top: 6px;
+}
+.activity-main { min-width: 0; }
+.activity-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+.activity-when {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.activity-when--overdue { color: var(--signal-ink); font-weight: 600; }
+.activity-notes { margin: 6px 0 0; font-size: 13.5px; color: var(--muted); }
+.activity-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  min-height: 30px;
+}
+.activity-flag {
+  border: 1px solid var(--signal);
+  color: var(--signal-ink);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+}
+.activity-owner { font-size: 12.5px; color: var(--muted); }
+.activity-meta .btn { margin-left: auto; }
+.activity-item--done .activity-type { border-top-color: var(--won); }
+
+@media (max-width: 760px) {
+  .activity-form { padding-left: 16px; padding-right: 16px; }
+  .activity-form .form-row { grid-template-columns: 1fr; }
+  .activity-item {
+    grid-template-columns: 66px minmax(0, 1fr);
+    gap: 14px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .activity-item--overdue { padding-left: 13px; }
+  .activity-head { align-items: flex-start; flex-direction: column; gap: 2px; }
+  .activity-when { white-space: normal; }
+}

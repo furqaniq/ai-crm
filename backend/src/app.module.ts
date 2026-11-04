@@ -1,6 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
+import { ActivitiesModule } from './activities/activities.module';
 import { AuthModule } from './auth/auth.module';
 import { ErrorEnvelopeFilter } from './common/error-envelope.filter';
 import { DatabaseModule } from './database/database.module';
@@ -19,6 +20,7 @@ import { UsersModule } from './users/users.module';
     SettingsModule,
     LeadsModule,
     PipelinesModule,
+    ActivitiesModule,
     OpportunitiesModule,
   ],
   controllers: [HealthController],

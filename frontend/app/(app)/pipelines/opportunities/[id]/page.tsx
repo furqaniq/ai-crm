@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { apiFetch } from '@/lib/api';
+import { ActivityPanel } from '@/components/activity-panel';
 import {
   formatDateOnly,
   formatDateTime,
@@ -558,6 +559,11 @@ export default function OpportunityDetailPage() {
           </div>
         </section>
       )}
+
+      <ActivityPanel
+        relatedType="opportunity"
+        relatedId={opportunity.id}
+      />
 
       <section className="sec">
         <div className="sec-head">

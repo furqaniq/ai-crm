@@ -26,7 +26,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 008 | Pipelines + stages | AFK | 002 | `done` | `feat(008)` |
 | 009 | Opportunities kanban | AFK | 008 | `done` | `feat(009)` |
 | 010 | Lead → opportunity conversion | AFK | 004, 009 | `done` | `feat(010)` |
-| 011 | Activities | AFK | 004, 009 | `todo` | — |
+| 011 | Activities | AFK | 004, 009 | `done` | `feat(011)` |
 | 012 | Bookings calendar + reminders | AFK | 002 | `todo` | — |
 | 013 | Availability engine | AFK | 012 | `todo` | — |
 | 014 | Public booking link | AFK | 012, 013 | `todo` | — |
@@ -103,6 +103,11 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 010 | Converted and archived leads are refused with `409`, and reps cannot convert another owner’s lead | green |
 | 2026-11-04 | 010 | A forced failure during conversion rolls back the opportunity, note/activity moves, and lead status | green |
 | 2026-11-04 | 010 | UI smoke: convert from lead detail, land on the new deal, set its value, and see the converted lead status | green |
+| 2026-11-04 | 011 | Creates calls, emails, meetings, and tasks attached to leads or opportunities with subject, notes, due time, and validation | green |
+| 2026-11-04 | 011 | Activity lists are scoped through the parent record; reps cannot read or mutate activities on another owner’s record | green |
+| 2026-11-04 | 011 | Upcoming, overdue, completed, open, and all filters return the right work; updates keep the parent fixed | green |
+| 2026-11-04 | 011 | Completion is idempotent and works for both parent types; completed work leaves upcoming/overdue filters | green |
+| 2026-11-04 | 011 | UI smoke: add, filter, and complete activities on a lead and an opportunity | green |
 
 ## Completion log
 
@@ -120,6 +125,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 008 | Pipelines + stages: multiple pipelines with one default, ordered stages with probabilities, atomic reorder, deletion guards, seeded Sales pipeline, configuration UI | `feat(008)` |
 | 2026-11-04 | 009 | Opportunities: CRUD with role scoping, stage moves with probability override rules, win/loss with reasons, kanban board with drag and drop and stage totals, deal detail/outcome UI, generic seeded deals | `feat(009)` |
 | 2026-11-04 | 010 | Lead conversion: atomic convert action, linked opportunity in the default pipeline, owner/history carry-over, converted leads excluded from active lists, conversion UI and deal handoff | `feat(010)` |
+| 2026-11-04 | 011 | Activities: CRUD + completion API for leads and opportunities, due-date filters, parent-record permissions, lead/opportunity activity timelines with add/filter/complete UI | `feat(011)` |
 
 ## Notes
 
@@ -135,7 +141,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 003 `working_hours` is stored as `{ days: [1-7], start: 'HH:MM', end: 'HH:MM' }` (ISO weekdays). Readable by every role, writable by admins only.
 - 003 last-admin guard covers both deactivation and demotion away from `admin`; self-deactivation is refused separately.
 - 004 archive is a soft delete (`archived_at`); hard delete is admin-only and refuses when a linked opportunity exists (checked once the `opportunities` table exists).
-- 004 timeline events are derived from `created_at`/`updated_at`/`archived_at`; issue `011` adds real activity events alongside them.
+- 004 record-history events are derived from `created_at`/`updated_at`/`archived_at`; issue `011` adds real activities in a dedicated `ActivityPanel` alongside that history.
 - 004 `/leads/owners` returns assignable owners (sales reps see only themselves) so assignment does not require user-administration access.
 - 004 list visibility is enforced in SQL: sales reps are always scoped to `owner_id = actor.id`, regardless of query filters.
 - 005 public capture is `POST /public/leads` (page `/capture`): unassigned, `source: web`, `status: new`, 10 submissions/hour per IP, `website` honeypot, and an origin allowlist from `PUBLIC_CAPTURE_ORIGINS` (default localhost 3000/3002).
@@ -167,3 +173,8 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 010 adds migration `008_notes_activities.sql` with polymorphic `notes` (`body`, author) and `activities` (`activity_type` enum: call/email/meeting/task, subject, notes, `due_at`, `completed_at`, nullable `recurrence`) tables. Issue `011` builds the activity API/UI on this schema.
 - 010 default lead lists now exclude `converted` unless `status=converted` is requested; the list label reads “Active statuses”. Conversion UI on lead detail opens an inline confirmation and redirects to the new deal so value can be set there.
 - 010 conversion title is `Company — First Last`, or `First Last` when no company is present.
+- 011 reuses the `activities` table from migration `008_notes_activities.sql`; no new migration. `activity_type` is `call | email | meeting | task`; `related_type` is `lead | opportunity`; `recurrence` remains an unused placeholder for `021`.
+- 011 API: `GET /activities` requires `related_type` + `related_id` and supports `filter=all|open|upcoming|overdue|completed` with standard pagination; `POST /activities`; `GET /activities/:id`; `PATCH /activities/:id`; `POST /activities/:id/complete`. Lists order open work by due date first.
+- 011 permissions follow the parent record: listing, creating, updating, and completing all require read access to the lead/opportunity, so reps cannot touch another owner’s activity even if they know its id. Activity `owner_id` defaults to the parent record’s owner (falling back to the actor).
+- 011 activity edits cannot move the parent or set `completed_at`; completion is idempotent (`COALESCE`), and there is no reopen action. Due time is optional and accepts any parseable date/time; notes are capped at 2,000 characters.
+- 011 UI is a shared `ActivityPanel` on lead and opportunity detail: type/subject/due/notes form, all/upcoming/overdue/completed filter, overdue flag, owner, and mark-complete. The lead’s derived timeline is relabeled “Record history”.
