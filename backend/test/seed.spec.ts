@@ -66,4 +66,36 @@ describe('demo seed', () => {
       1, 2, 3, 4, 5,
     ]);
   });
+
+  it('seeds generic open opportunities idempotently', async () => {
+    await runSeed(pool);
+    await runSeed(pool);
+
+    const opportunities = await pool.query<{
+      title: string;
+      value: string;
+      status: string;
+    }>(
+      `SELECT title, value, status FROM opportunities
+       WHERE title = ANY($1::text[])
+       ORDER BY title`,
+      [
+        [
+          'Cedar & Co onboarding',
+          'Harborline Goods renewal',
+          'Northwind Studio expansion',
+        ],
+      ],
+    );
+
+    expect(opportunities.rows).toHaveLength(3);
+    expect(
+      opportunities.rows.every((opportunity) => opportunity.status === 'open'),
+    ).toBe(true);
+    expect(
+      opportunities.rows
+        .map((opportunity) => Number(opportunity.value))
+        .sort((a, b) => a - b),
+    ).toEqual([9000, 24000, 58000]);
+  });
 });

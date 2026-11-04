@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { apiFetch } from '@/lib/api';
 import { responseError } from '@/lib/ui';
+import { PipelineBoard } from '@/components/pipeline-board';
 
 interface Stage {
   id: string;
@@ -29,7 +30,7 @@ interface Notice {
   text: string;
 }
 
-export default function PipelinesPage() {
+function PipelineConfiguration({ onShowBoard }: { onShowBoard: () => void }) {
   const { user } = useAuth();
   const canEdit = user?.role === 'admin' || user?.role === 'manager';
   const canCreate = user?.role === 'admin';
@@ -214,6 +215,13 @@ export default function PipelinesPage() {
               ? 'Stages and probabilities drive the board'
               : 'Read-only — ask a manager to change the structure'}
           </span>
+          <button
+            type="button"
+            className="btn btn--sm btn--ghost"
+            onClick={onShowBoard}
+          >
+            Back to board
+          </button>
           {canCreate && (
             <button
               type="button"
@@ -518,7 +526,7 @@ function PipelineEditor({
         </form>
       </div>
 
-      <div className="stage-head">
+      <div className="stage-config-head">
         <div>
           <h3>Stages</h3>
           <p className="sec-note">
@@ -742,4 +750,15 @@ function StageRow({
       </td>
     </tr>
   );
+}
+
+
+export default function PipelinesPage() {
+  const [view, setView] = useState<'board' | 'configuration'>('board');
+
+  if (view === 'configuration') {
+    return <PipelineConfiguration onShowBoard={() => setView('board')} />;
+  }
+
+  return <PipelineBoard onConfigure={() => setView('configuration')} />;
 }

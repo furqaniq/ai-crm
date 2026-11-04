@@ -24,7 +24,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 006 | Lead scoring | AFK | 004 | `done` | `feat(006)` |
 | 007 | Lead enrichment | AFK | 006 | `done` | `feat(007)` |
 | 008 | Pipelines + stages | AFK | 002 | `done` | `feat(008)` |
-| 009 | Opportunities kanban | AFK | 008 | `todo` | — |
+| 009 | Opportunities kanban | AFK | 008 | `done` | `feat(009)` |
 | 010 | Lead → opportunity conversion | AFK | 004, 009 | `todo` | — |
 | 011 | Activities | AFK | 004, 009 | `todo` | — |
 | 012 | Bookings calendar + reminders | AFK | 002 | `todo` | — |
@@ -91,6 +91,13 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 008 | Reordering persists positions and rejects missing, repeated, or foreign stage ids | green |
 | 2026-11-04 | 008 | Exactly one default pipeline is enforced; default deletion and unsetting are refused | green |
 | 2026-11-04 | 008 | UI smoke: create, rename, add, reorder, promote default, restore default, delete | green |
+| 2026-11-04 | 009 | Creates opportunities with org currency, default pipeline/stage, stage probability, and validation for value, dates, owner, and cross-pipeline stages | green |
+| 2026-11-04 | 009 | List/detail visibility follows ownership; managers and admins see team-wide records and filters return scoped pages | green |
+| 2026-11-04 | 009 | Updates respect owner boundaries; reps cannot reassign; closed deals reject value, stage, probability, and close-date changes | green |
+| 2026-11-04 | 009 | Stage moves keep an explicit probability override and otherwise follow the new stage default; cross-pipeline moves are rejected | green |
+| 2026-11-04 | 009 | Win sets `won_at`; loss requires a ≤500-character reason and sets `lost_at`; closed deals cannot close twice | green |
+| 2026-11-04 | 009 | Seed creates three generic open opportunities idempotently | green |
+| 2026-11-04 | 009 | UI smoke: board totals, drag to another stage, detail edit, probability override, stage move, and lost flow | green |
 
 ## Completion log
 
@@ -106,6 +113,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 006 | Lead scoring: deterministic pure rubric, quality bands and reasons, persisted on create/update and via `POST /leads/:id/score`, score panel with ticks + explanation in the lead UI | `feat(006)` |
 | 2026-11-04 | 007 | Lead enrichment: per-field AI suggestions with confidence and diff, accept/dismiss UI, `ai_interactions` logging, guarded accept path; leads gain `company_domain`, `industry`, `company_size` | `feat(007)` |
 | 2026-11-04 | 008 | Pipelines + stages: multiple pipelines with one default, ordered stages with probabilities, atomic reorder, deletion guards, seeded Sales pipeline, configuration UI | `feat(008)` |
+| 2026-11-04 | 009 | Opportunities: CRUD with role scoping, stage moves with probability override rules, win/loss with reasons, kanban board with drag and drop and stage totals, deal detail/outcome UI, generic seeded deals | `feat(009)` |
 
 ## Notes
 
@@ -142,3 +150,10 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 008 enforces exactly one default: promoting demotes the previous default transactionally, the current default cannot be unset (`409 default_required`), and the default cannot be deleted (`409 default_pipeline`). Pipeline deletion also refuses when linked opportunities exist (`409 pipeline_in_use`; active once issue `009` creates the table).
 - 008 seed creates the generic `Sales pipeline` default with five stages (New, Qualified, Proposal, Negotiation, Closing). Stage removal is out of this slice; deleting a pipeline cascades its stages.
 - 008 UI is a two-pane configuration page: pipeline list, editable name, default promotion, stage table with row saves and up/down reordering, add-stage form, and admin-only create/delete.
+- 009 adds migration `007_opportunities.sql`: `opportunities` with UUID keys, `numeric(14,2)` value, org currency, stage-linked pipeline, `probability_overridden`, `expected_close_date`, owner, `opportunity_status` (`open | won | lost`), lost reason, and `won_at` / `lost_at`.
+- 009 API: `GET /opportunities` (filters `pipeline_id`, `stage_id`, `status`, `owner`, `search`; standard pagination), `GET /opportunities/:id`, `POST /opportunities`, `PATCH /opportunities/:id`, `PATCH /opportunities/:id/stage`, `POST /opportunities/:id/win`, `POST /opportunities/:id/lose`, and `GET /opportunities/owners`. Reps see and mutate only their own records; managers and admins are team-wide.
+- 009 creation defaults to the default pipeline’s first stage, the stage probability, the org currency, and the actor as owner. Value must be non-negative; expected close dates use `YYYY-MM-DD` and cannot be in the past.
+- 009 probability follows the new stage on moves until the user supplies an explicit probability (`probability_overridden = true`). Cross-pipeline moves are rejected. Won/lost deals are closed: stage, value, probability, and close-date edits return `409 closed_opportunity`; winning records `won_at`, losing requires a lost reason and records `lost_at`.
+- 009 board shows one column per stage with counts, values, and stage totals; drag and drop calls the stage endpoint. Cards show title, value, owner initials, and lead score ticks when the deal has a source lead. The detail page edits fields, moves stages, and wins/loses the deal.
+- 009 seed adds three generic open opportunities (Harborline Goods renewal, Northwind Studio expansion, Cedar & Co onboarding) keyed by title so re-seeding is idempotent.
+- 009 pipeline deletion now also has a live `pipeline_in_use` guard once opportunities reference a pipeline.

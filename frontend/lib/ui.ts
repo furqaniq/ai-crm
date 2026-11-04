@@ -15,6 +15,35 @@ export function formatDate(value: string | Date): string {
   });
 }
 
+export function formatDateOnly(value: string | null | undefined): string {
+  if (!value) {
+    return 'No close date';
+  }
+
+  const [year, month, day] = value.split('-').map(Number);
+
+  if (!year || !month || !day) {
+    return value;
+  }
+
+  return new Date(year, month - 1, day).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+export function formatMoney(
+  value: number,
+  currency = 'USD',
+): string {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: value % 1 === 0 ? 0 : 2,
+  }).format(value);
+}
+
 export function formatDateTime(value: string | Date): string {
   return new Date(value).toLocaleString('en-US', {
     month: 'short',

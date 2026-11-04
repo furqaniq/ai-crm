@@ -23,6 +23,30 @@ const DEFAULT_PIPELINE = {
   ] as [string, number][],
 };
 
+const DEMO_OPPORTUNITIES = [
+  {
+    title: 'Harborline Goods renewal',
+    value: 58000,
+    stage: 'Negotiation',
+    owner: 'rep@demo.com',
+    closeInDays: 21,
+  },
+  {
+    title: 'Northwind Studio expansion',
+    value: 24000,
+    stage: 'Proposal',
+    owner: 'manager@demo.com',
+    closeInDays: 35,
+  },
+  {
+    title: 'Cedar & Co onboarding',
+    value: 9000,
+    stage: 'Qualified',
+    owner: 'rep@demo.com',
+    closeInDays: 14,
+  },
+] as const;
+
 const DEFAULT_SETTINGS: [string, unknown][] = [
   ['org_name', 'Relay'],
   ['timezone', 'UTC'],
@@ -64,6 +88,57 @@ export async function runSeed(pool: Pool): Promise<void> {
         [pipelines.rows[0].id, name, index + 1, probability],
       );
     }
+  }
+
+  const currency = await pool.query<{ currency: string }>(
+    `SELECT value #>> '{}' AS currency FROM settings WHERE key = 'currency'`,
+  );
+  const orgCurrency = currency.rows[0]?.currency ?? 'USD';
+
+  for (const opportunity of DEMO_OPPORTUNITIES) {
+    const stage = await pool.query<{
+      id: string;
+      pipeline_id: string;
+      probability: number;
+    }>(
+      `SELECT s.id, s.pipeline_id, s.probability
+       FROM stages s
+       JOIN pipelines p ON p.id = s.pipeline_id
+       WHERE p.is_default = true AND s.name = $1`,
+      [opportunity.stage],
+    );
+    const owner = await pool.query<{ id: string }>(
+      'SELECT id FROM users WHERE email = $1',
+      [opportunity.owner],
+    );
+
+    if (!stage.rows[0] || !owner.rows[0]) {
+      continue;
+    }
+
+    const closeDate = new Date();
+    closeDate.setUTCDate(closeDate.getUTCDate() + opportunity.closeInDays);
+
+    await pool.query(
+      `INSERT INTO opportunities (
+         pipeline_id, stage_id, title, value, currency, probability,
+         expected_close_date, owner_id
+       )
+       SELECT $1, $2, $3, $4, $5, $6, $7, $8
+       WHERE NOT EXISTS (
+         SELECT 1 FROM opportunities WHERE title = $3
+       )`,
+      [
+        stage.rows[0].pipeline_id,
+        stage.rows[0].id,
+        opportunity.title,
+        opportunity.value,
+        orgCurrency,
+        stage.rows[0].probability,
+        closeDate.toISOString().slice(0, 10),
+        owner.rows[0].id,
+      ],
+    );
   }
 
   for (const [key, value] of DEFAULT_SETTINGS) {
