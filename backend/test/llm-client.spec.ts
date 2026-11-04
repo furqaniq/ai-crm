@@ -67,3 +67,39 @@ describe('OpenAI-compatible LLM client', () => {
     });
   });
 });
+
+describe('OpenAI-compatible LLM client config override', () => {
+  const originalFetch = global.fetch;
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+    jest.restoreAllMocks();
+  });
+
+  it('uses an allowlisted per-call config instead of the environment', async () => {
+    process.env.LLM_BASE_URL = 'http://env.test/v1';
+    process.env.LLM_MODEL = 'env-model';
+    const fetchMock = jest.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: '{"tool_calls":[]}' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    global.fetch = fetchMock;
+
+    const client = new OpenAiCompatibleClient();
+    await client.complete([{ role: 'user', content: 'Plan' }], {
+      baseUrl: 'https://selected.test/v1',
+      model: 'selected-model',
+    });
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'https://selected.test/v1/chat/completions',
+    );
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+      model: 'selected-model',
+    });
+  });
+});

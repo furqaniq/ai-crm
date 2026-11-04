@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  LlmConfig,
   LlmMessage,
   LlmStreamingClient,
   LlmUnavailableError,
@@ -10,16 +11,19 @@ const STREAM_TIMEOUT_MS = 60_000;
 
 @Injectable()
 export class OpenAiCompatibleClient implements LlmStreamingClient {
-  async complete(messages: LlmMessage[]): Promise<string> {
+  async complete(
+    messages: LlmMessage[],
+    config?: LlmConfig,
+  ): Promise<string> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), COMPLETE_TIMEOUT_MS);
 
     try {
-      const response = await fetch(this.endpoint(), {
+      const response = await fetch(this.endpoint(config), {
         method: 'POST',
         headers: this.headers(),
         body: JSON.stringify({
-          model: this.model(),
+          model: this.model(config),
           messages,
           temperature: 0,
           response_format: { type: 'json_object' },
@@ -53,16 +57,19 @@ export class OpenAiCompatibleClient implements LlmStreamingClient {
     }
   }
 
-  async *stream(messages: LlmMessage[]): AsyncGenerator<string> {
+  async *stream(
+    messages: LlmMessage[],
+    config?: LlmConfig,
+  ): AsyncGenerator<string> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), STREAM_TIMEOUT_MS);
 
     try {
-      const response = await fetch(this.endpoint(), {
+      const response = await fetch(this.endpoint(config), {
         method: 'POST',
         headers: this.headers(),
         body: JSON.stringify({
-          model: this.model(),
+          model: this.model(config),
           messages,
           temperature: 0,
           stream: true,
@@ -139,15 +146,17 @@ export class OpenAiCompatibleClient implements LlmStreamingClient {
     }
   }
 
-  private endpoint(): string {
+  private endpoint(config?: LlmConfig): string {
     const baseUrl = (
-      process.env.LLM_BASE_URL ?? 'http://localhost:11434/v1'
+      config?.baseUrl ??
+      process.env.LLM_BASE_URL ??
+      'http://localhost:11434/v1'
     ).replace(/\/$/, '');
     return `${baseUrl}/chat/completions`;
   }
 
-  private model(): string {
-    return process.env.LLM_MODEL ?? 'llama3.2';
+  private model(config?: LlmConfig): string {
+    return config?.model ?? process.env.LLM_MODEL ?? 'llama3.2';
   }
 
   private headers(): Record<string, string> {

@@ -8,6 +8,7 @@ export interface AiCommand {
   roles: string[];
   kind: CommandKind;
   example?: string;
+  aliases?: string[];
 }
 
 export type ParsedInput =
@@ -118,6 +119,7 @@ const FALLBACK_COMMANDS: AiCommand[] = [
     roles: ['admin'],
     kind: 'ui',
     example: '/model',
+    aliases: ['provider'],
   },
 ];
 
@@ -137,8 +139,12 @@ export function filterCommands(
 ): AiCommand[] {
   const needle = query.trim().toLowerCase();
   const matched = needle
-    ? commands.filter((command) =>
-        command.name.toLowerCase().includes(needle),
+    ? commands.filter(
+        (command) =>
+          command.name.toLowerCase().includes(needle) ||
+          command.aliases?.some((alias) =>
+            alias.toLowerCase().includes(needle),
+          ),
       )
     : [...commands];
 
@@ -169,7 +175,10 @@ export function parseInputCommand(
   }
 
   const name = match[1].toLowerCase();
-  const command = commands.find((entry) => entry.name === name);
+  const command = commands.find(
+    (entry) =>
+      entry.name === name || entry.aliases?.includes(name) === true,
+  );
 
   if (!command) {
     return { kind: 'unknown', name };

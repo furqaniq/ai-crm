@@ -1,9 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AiCommandsService } from '../ai/ai-commands.service';
+import { AiModelService } from '../ai/ai-model.service';
 import { AiInteractionsService } from '../ai/ai-interactions.service';
 import { ApiError } from '../common/api-error';
 import {
   LLM_CLIENT,
+  LlmConfig,
   LlmMessage,
   LlmStreamingClient,
   LlmUnavailableError,
@@ -61,6 +63,7 @@ export class AgentService {
     private readonly tools: AgentToolsService,
     private readonly interactions: AiInteractionsService,
     private readonly commands: AiCommandsService,
+    private readonly models: AiModelService,
     private readonly cron: CronService,
     @Inject(LLM_CLIENT) private readonly llm: LlmStreamingClient,
   ) {}
@@ -146,7 +149,8 @@ export class AgentService {
         return;
       }
 
-      const planned = await this.plan(request);
+      const config = await this.models.configFor(actor.id);
+      const planned = await this.plan(request, config);
       const trace: ToolTrace[] = [];
       const proposals: ProposalEvent[] = [];
 
@@ -227,7 +231,7 @@ export class AgentService {
       const artifacts = capabilityArtifacts(trace);
       let answer = '';
 
-      for await (const chunk of this.llm.stream(messages)) {
+      for await (const chunk of this.llm.stream(messages, config)) {
         if (!chunk) {
           continue;
         }
@@ -289,7 +293,10 @@ export class AgentService {
     }
   }
 
-  private async plan(request: AgentRequest): Promise<PlannedToolCall[]> {
+  private async plan(
+    request: AgentRequest,
+    config?: LlmConfig,
+  ): Promise<PlannedToolCall[]> {
     const catalog = this.tools.catalog();
     const messages: LlmMessage[] = [
       { role: 'system', content: plannerPrompt(catalog) },
@@ -300,7 +307,7 @@ export class AgentService {
     let raw: string;
 
     try {
-      raw = await this.llm.complete(messages);
+      raw = await this.llm.complete(messages, config);
     } catch (error) {
       throw error;
     }

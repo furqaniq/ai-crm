@@ -14,7 +14,8 @@ export type ResourceType =
   | 'booking'
   | 'note'
   | 'insight'
-  | 'dashboard';
+  | 'dashboard'
+  | 'ai_model';
 
 export interface Actor {
   id: string;
@@ -56,6 +57,10 @@ export function authorize(
 
   if (resource.type === 'settings') {
     return action === 'read';
+  }
+
+  if (resource.type === 'ai_model') {
+    return false;
   }
 
   if (resource.type === 'pipeline' || resource.type === 'stage') {

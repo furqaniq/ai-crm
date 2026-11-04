@@ -18,13 +18,13 @@ See PRD sections *Key interfaces (LLM client)*, *RBAC / Policy*, and user storie
 
 ## Acceptance criteria
 
-- [ ] `/model` is available to admins only; the registry and API both enforce this.
-- [ ] The picker lists only providers/models present in the env-defined allowlist.
-- [ ] Selecting one persists it as the admin's user preference.
-- [ ] Subsequent agent calls use the saved preference; other users' chats are unaffected.
-- [ ] The endpoint rejects any provider identifier outside the allowlist and never accepts a base URL or key from the client.
-- [ ] Changing `.env` alone still works when no preference is saved (PRD story 60).
-- [ ] Tests cover allowlist validation, role denial, persistence, and applied-to-next-call behavior.
+- [x] `/model` is available to admins only; the registry and API both enforce this.
+- [x] The picker lists only providers/models present in the env-defined allowlist.
+- [x] Selecting one persists it as the admin's user preference.
+- [x] Subsequent agent calls use the saved preference; other users' chats are unaffected.
+- [x] The endpoint rejects any provider identifier outside the allowlist and never accepts a base URL or key from the client.
+- [x] Changing `.env` alone still works when no preference is saved (PRD story 60).
+- [x] Tests cover allowlist validation, role denial, persistence, and applied-to-next-call behavior.
 
 ## Blocked by
 

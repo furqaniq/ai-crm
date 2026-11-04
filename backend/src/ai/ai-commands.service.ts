@@ -12,6 +12,7 @@ export interface CommandEntry {
   roles: Role[];
   kind: CommandKind;
   example?: string;
+  aliases?: string[];
 }
 
 interface CommandDefinition extends CommandEntry {
@@ -136,6 +137,7 @@ const COMMANDS: CommandDefinition[] = [
     kind: 'ui',
     minArgs: 0,
     example: '/model',
+    aliases: ['provider'],
   },
 ];
 
@@ -147,6 +149,7 @@ export class AiCommandsService {
         ...entry,
         args: [...entry.args],
         roles: [...entry.roles],
+        ...(entry.aliases ? { aliases: [...entry.aliases] } : {}),
       }),
     );
   }
@@ -171,7 +174,10 @@ export class AiCommandsService {
     }
 
     const name = match[1].toLowerCase();
-    const command = COMMANDS.find((entry) => entry.name === name);
+    const command = COMMANDS.find(
+      (entry) =>
+        entry.name === name || entry.aliases?.includes(name) === true,
+    );
 
     if (!command) {
       throw unknownCommand();

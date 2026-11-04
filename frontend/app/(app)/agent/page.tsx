@@ -43,6 +43,12 @@ interface ToolEvent {
   error?: string;
 }
 
+interface LlmProvider {
+  id: string;
+  label: string;
+  model: string;
+}
+
 interface AgentProposal {
   id: string;
   op: 'create' | 'update' | 'move_stage';
@@ -92,6 +98,12 @@ export default function AgentPage() {
   const [interactionId, setInteractionId] = useState<string | null>(null);
   const [proposal, setProposal] = useState<AgentProposal | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [providers, setProviders] = useState<LlmProvider[]>([]);
+  const [selectedProvider, setSelectedProvider] = useState<string | null>(null);
+  const [modelPickerOpen, setModelPickerOpen] = useState(false);
+  const [modelBusy, setModelBusy] = useState<string | null>(null);
+  const [modelError, setModelError] = useState<string | null>(null);
+  const [modelCommand, setModelCommand] = useState('/model');
   const threadRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -120,6 +132,35 @@ export default function AgentPage() {
         if (!cancelled && parsed.length > 0) {
           commandCache = { role, commands: parsed };
           setCommands(parsed);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.role]);
+
+  useEffect(() => {
+    if (user?.role !== 'admin') {
+      return;
+    }
+
+    let cancelled = false;
+
+    apiFetch('/ai/model')
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(await responseError(response));
+        }
+        return response.json();
+      })
+      .then((data) => {
+        if (!cancelled) {
+          setProviders(parseProviders(data.providers));
+          setSelectedProvider(
+            typeof data.selected === 'string' ? data.selected : null,
+          );
         }
       })
       .catch(() => undefined);
@@ -373,10 +414,7 @@ export default function AgentPage() {
     }
 
     if (command.name === 'model') {
-      addLocalExchange(
-        raw,
-        'Model selection ships in the next slice. Nothing changed.',
-      );
+      void openModelPicker(raw);
       return;
     }
 
@@ -394,6 +432,58 @@ export default function AgentPage() {
     setSlashDismissed(true);
     setSlashHint(null);
     requestAnimationFrame(() => inputRef.current?.focus());
+  }
+
+  async function openModelPicker(raw: string) {
+    setModelCommand(raw);
+    setModelPickerOpen(true);
+    setModelError(null);
+    setInput('');
+    setSlashHint(null);
+
+    try {
+      const response = await apiFetch('/ai/model');
+
+      if (!response.ok) {
+        throw new Error(await responseError(response));
+      }
+
+      const data = await response.json();
+      setProviders(parseProviders(data.providers));
+      setSelectedProvider(
+        typeof data.selected === 'string' ? data.selected : null,
+      );
+    } catch (caught) {
+      setModelError(
+        caught instanceof Error ? caught.message : 'Unable to load models',
+      );
+    }
+  }
+
+  async function selectProvider(provider: LlmProvider) {
+    setModelBusy(provider.id);
+    setModelError(null);
+
+    const response = await apiFetch('/ai/model', {
+      method: 'PUT',
+      body: JSON.stringify({ provider_id: provider.id }),
+    });
+
+    if (!response.ok) {
+      setModelError(await responseError(response));
+      setModelBusy(null);
+      return;
+    }
+
+    const data = await response.json();
+    setProviders(parseProviders(data.providers));
+    setSelectedProvider(provider.id);
+    setModelPickerOpen(false);
+    setModelBusy(null);
+    addLocalExchange(
+      modelCommand,
+      `Model set to ${provider.label} (${provider.model}).`,
+    );
   }
 
   function addLocalExchange(userText: string, assistantText: string) {
@@ -632,6 +722,53 @@ export default function AgentPage() {
               {streaming ? 'Reading…' : 'Send'}
             </button>
           </form>
+          {modelPickerOpen && (
+            <div
+              className="model-picker"
+              role="listbox"
+              aria-label="Choose an AI model"
+            >
+              <div className="model-picker-head">
+                <span>AI model</span>
+                <button
+                  type="button"
+                  className="btn btn--sm btn--ghost"
+                  onClick={() => setModelPickerOpen(false)}
+                >
+                  Close
+                </button>
+              </div>
+              {modelError && (
+                <p className="model-picker-error" role="alert">
+                  {modelError}
+                </p>
+              )}
+              {providers.length === 0 ? (
+                <p className="model-picker-empty">
+                  No providers are configured in LLM_PROVIDERS.
+                </p>
+              ) : (
+                providers.map((provider) => (
+                  <button
+                    key={provider.id}
+                    type="button"
+                    role="option"
+                    aria-selected={selectedProvider === provider.id}
+                    className={`model-option${
+                      selectedProvider === provider.id
+                        ? ' model-option--active'
+                        : ''
+                    }`}
+                    disabled={modelBusy !== null}
+                    onClick={() => void selectProvider(provider)}
+                  >
+                    <span>{provider.label}</span>
+                    <span className="mono">{provider.model}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          )}
           {slashHint && (
             <p className="slash-hint" role="status">
               {slashHint}
@@ -721,6 +858,18 @@ export default function AgentPage() {
                 {interactionId ? interactionId.slice(0, 8) : '—'}
               </strong>
             </div>
+            {user?.role === 'admin' && (
+              <div>
+                <span>Model</span>
+                <strong>
+                  {selectedProvider
+                    ? providers.find(
+                        (provider) => provider.id === selectedProvider,
+                      )?.label ?? selectedProvider
+                    : 'Env default'}
+                </strong>
+              </div>
+            )}
           </div>
           {error && (
             <p className="agent-side-error" role="alert">
@@ -1246,6 +1395,36 @@ function newId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+function parseProviders(value: unknown): LlmProvider[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value.flatMap((entry) => {
+    if (typeof entry !== 'object' || entry === null) {
+      return [];
+    }
+
+    const provider = entry as Record<string, unknown>;
+
+    if (
+      typeof provider.id !== 'string' ||
+      typeof provider.label !== 'string' ||
+      typeof provider.model !== 'string'
+    ) {
+      return [];
+    }
+
+    return [
+      {
+        id: provider.id,
+        label: provider.label,
+        model: provider.model,
+      },
+    ];
+  });
+}
+
 function parseCommands(value: unknown): AiCommand[] {
   if (!Array.isArray(value)) {
     return [];
@@ -1283,6 +1462,11 @@ function parseCommands(value: unknown): AiCommand[] {
         kind: command.kind,
         example:
           typeof command.example === 'string' ? command.example : undefined,
+        aliases: Array.isArray(command.aliases)
+          ? command.aliases.filter(
+              (alias): alias is string => typeof alias === 'string',
+            )
+          : undefined,
       },
     ];
   });

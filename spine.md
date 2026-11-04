@@ -37,7 +37,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 019 | Agent writes + confirmation | AFK | 017, 009 | `done` | `feat(019)` |
 | 020 | Composer slash commands | AFK | 017, 018, 019 | `done` | `feat(020)` |
 | 021 | `/cron` recurring activity | AFK | 011, 020 | `done` | `feat(021)` |
-| 022 | `/model` admin preference | AFK | 003, 017, 020 | `todo` | — |
+| 022 | `/model` admin preference | AFK | 003, 017, 020 | `done` | `feat(022)` |
 | 023 | Polish states + responsive | AFK | 009, 012, 017 | `todo` | — |
 | 024 | Playwright E2E | AFK | 010, 014, 019, 020 | `todo` | — |
 | 025 | `user-flows.html` | AFK | 023 | `todo` | — |
@@ -168,6 +168,13 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 021 | Upcoming recurring occurrences appear in `/activities/reminders` and on the dashboard; the record timeline shows the recurrence and next due date | green |
 | 2026-11-04 | 021 | UI smoke: `/cron` diff renders the weekly schedule, Apply creates the activity, Mark complete rolls it to the next week, and reminders render | green |
 
+| 2026-11-04 | 022 | `LLM_PROVIDERS` parses only complete, unique HTTP(S) provider entries and never exposes API keys | green |
+| 2026-11-04 | 022 | Admin-only `/model` and `/provider` share one registry entry; managers and reps are denied by the policy guard at the API boundary | green |
+| 2026-11-04 | 022 | `GET /ai/model` lists allowlisted providers and selection; `PUT /ai/model` rejects unknown ids, base URLs, keys, and model overrides | green |
+| 2026-11-04 | 022 | Selecting a provider persists it in `user_preferences` and only that admin's next agent calls use the saved base URL/model | green |
+| 2026-11-04 | 022 | No preference falls back to `LLM_BASE_URL`/`LLM_MODEL`; a removed preferred provider emits `llm_unavailable` instead of switching | green |
+| 2026-11-04 | 022 | UI smoke: `/model` and `/provider` open the allowlist picker, selection persists, Session shows the model, and the next chat succeeds | green |
+
 ## Completion log
 
 Append one entry per finished issue. Commit and push happen through the Composio CLI immediately after the entry is written.
@@ -195,6 +202,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 019 | Agent writes: persisted proposals, six write tools, 15-minute/record-version guards, confirm/dismiss API with idempotency and audit logging, Waiting-on-you diff panel | `feat(019)` |
 | 2026-11-04 | 020 | Slash commands: role-filtered registry, command parsing/templates, read/write execution with `slash:<name>` audit tags, keyboard/ARIA menu, registry-fed suggestion chips, mobile `/` trigger | `feat(020)` |
 | 2026-11-04 | 021 | `/cron` recurring activities: natural cadence parser, JSONB recurrence, proposal/confirm creation, next-occurrence math, timeline recurrence, dashboard/API reminders, no background job | `feat(021)` |
+| 2026-11-04 | 022 | `/model` admin preference: `LLM_PROVIDERS` allowlist, admin-only picker/API, `user_preferences` storage, per-actor LLM config, env fallback, missing-provider error, `/provider` alias | `feat(022)` |
 
 ## Notes
 
@@ -312,3 +320,10 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 021 completing a recurring activity locks the row, marks that occurrence complete, and inserts a fresh next occurrence with the same recurrence and `due_at = nextOccurrence(...)`. The endpoint returns `{ activity, next_activity }`; repeated completion does not create duplicates.
 - 021 adds `GET /activities/reminders` (upcoming incomplete activities, visible by parent owner) and includes the same list in `GET /dashboard` as `reminders`; the dashboard renders an “Upcoming reminders” panel and the record timeline shows “Weekly on Monday…” labels.
 - 021 fixed `wallTimeToUtc` in the availability engine to converge on the requested wall time across DST boundaries (previously the correction compared against the moving guess); booking/public-booking tests remain green.
+
+- 022 adds migration `014_user_preferences.sql` with `(user_id, key)` primary key and JSONB values. Admin model choice is stored under `llm_provider` as `{ provider_id }`, separate from org `settings`.
+- 022 `LLM_PROVIDERS` is a JSON array of `{ id, label, base_url, model }`. Invalid JSON, non-HTTP(S) URLs, missing ids/models, and duplicate ids are ignored; labels default to the id. Public API responses expose only `id`, `label`, and `model`.
+- 022 adds `GET /ai/model` and `PUT /ai/model`, guarded by the `ai_model` policy resource: admins only, everyone else gets `403 forbidden`. `PUT` accepts exactly `provider_id`; unknown ids, `base_url`, `api_key`, `model`, or any other field returns `400 validation_error`.
+- 022 `/model` has the `/provider` alias in both backend resolution and the frontend slash helper; the registry advertises `aliases: ['provider']`. The composer opens an allowlist picker, saves immediately with no confirmation, and updates the Session model label.
+- 022 the agent resolves the actor's saved provider on each request and passes `{ baseUrl, model }` to both planner `complete` and answer `stream`. No preference keeps the existing `LLM_BASE_URL`/`LLM_MODEL` behavior; a saved id missing from the allowlist throws `llm_unavailable` rather than falling back. `/cron` stays deterministic and does not require an LLM.
+- 022 `LLM_API_KEY` remains server-side and is applied to whichever allowlisted endpoint is selected; clients cannot supply connection details. `.env.example` and README document the JSON allowlist and `/model`.

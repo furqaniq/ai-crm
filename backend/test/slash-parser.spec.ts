@@ -79,6 +79,20 @@ describe('slash command composer helpers', () => {
     expect(cronHint('/cron')).toContain('Usage: /cron');
   });
 
+  it('resolves the /provider alias and filters by alias', () => {
+    const adminCommands = fallbackCommands('admin');
+    const parsed = parseInputCommand('/provider', adminCommands);
+
+    expect(parsed).toMatchObject({
+      kind: 'command',
+      command: { name: 'model' },
+      args: [],
+    });
+    expect(
+      filterCommands(adminCommands, 'prov').map((command) => command.name),
+    ).toContain('model');
+  });
+
   it('exposes role-filtered commands, examples, and help text', () => {
     const names = commands.map((command) => command.name);
 
