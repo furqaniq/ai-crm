@@ -73,12 +73,21 @@ describe('rbac, users, and settings', () => {
     expect(list.status).toBe(200);
     expect(list.body).toMatchObject({ limit: 100, offset: 0 });
     expect(list.body.total).toBeGreaterThanOrEqual(4);
-    expect(
-      list.body.items.some(
-        (user: { email: string }) => user.email === createdEmail,
-      ),
-    ).toBe(true);
-    expect(JSON.stringify(list.body)).not.toContain('password_hash');
+
+    const users = [...list.body.items] as { email: string }[];
+    let offset = list.body.items.length;
+
+    while (offset < list.body.total) {
+      const page = await request(app.getHttpServer())
+        .get(`/users?limit=100&offset=${offset}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(page.status).toBe(200);
+      users.push(...page.body.items);
+      offset += page.body.items.length;
+    }
+
+    expect(users.some((user) => user.email === createdEmail)).toBe(true);
+    expect(JSON.stringify(users)).not.toContain('password_hash');
 
     createdUserId = created.body.user.id;
   });

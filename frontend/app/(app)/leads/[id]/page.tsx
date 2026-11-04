@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { apiFetch } from '@/lib/api';
 import { ActivityPanel } from '@/components/activity-panel';
+import { RecordNotes } from '@/components/record-notes';
 import {
   formatDate,
   formatDateTime,
@@ -660,6 +661,8 @@ export default function LeadDetailPage() {
           ))}
         </ol>
       </section>
+
+      <RecordNotes relatedType="lead" relatedId={lead.id} />
 
       <ActivityPanel relatedType="lead" relatedId={lead.id} />
 

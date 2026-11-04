@@ -33,7 +33,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 015 | Dashboard | AFK | 009, 011, 012 | `done` | `feat(015)` |
 | 016 | AI insights | AFK | 009, 011 | `done` | `feat(016)` |
 | 017 | AI Agent core | AFK | 004, 009 | `done` | `feat(017)` |
-| 018 | Agent capabilities | AFK | 017 | `todo` | — |
+| 018 | Agent capabilities | AFK | 017 | `done` | `feat(018)` |
 | 019 | Agent writes + confirmation | AFK | 017, 009 | `todo` | — |
 | 020 | Composer slash commands | AFK | 017, 018, 019 | `todo` | — |
 | 021 | `/cron` recurring activity | AFK | 011, 020 | `todo` | — |
@@ -141,6 +141,12 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 017 | Mocked-LLM tests prove read answers change no CRM records and every success/failure writes `ai_interactions` | green |
 | 2026-11-04 | 017 | Conversation history is client-held, validated, and sent with each chat request | green |
 | 2026-11-04 | 017 | UI smoke: prompt sends over SSE, text streams into the thread, grounded reads list 20 records, and the interaction id appears | green |
+| 2026-11-04 | 018 | Notes can be attached to a visible lead/opportunity, listed newest first, validated, and hidden from a rep who cannot read the parent | green |
+| 2026-11-04 | 018 | Capability tools resolve a named lead/opportunity by id or distinctive search, grounded in its record, notes, activities, linked deals, and score factors | green |
+| 2026-11-04 | 018 | Summarize, draft, next-best-action, and score-explanation return grounded streamed text plus typed artifact output; draft and next action mutate nothing | green |
+| 2026-11-04 | 018 | Score explanation uses the deterministic factors without changing the stored lead score | green |
+| 2026-11-04 | 018 | A missing named record returns a tool error and logs a failed interaction instead of guessing an answer | green |
+| 2026-11-04 | 018 | UI smoke: all four capability cards render; Save as note attaches the draft; Schedule creates an activity only after confirmation; score factors stay visible | green |
 
 ## Completion log
 
@@ -165,6 +171,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 015 | Dashboard: live KPI cards, default-pipeline value funnel, recent change feed, 7d/30d/quarter/year range filter, manual refresh, role-scoped aggregation | `feat(015)` |
 | 2026-11-04 | 016 | AI insights: pure stale/stuck/high-value/unassigned rules, cached `ai_insights` batches, severity-ordered API + refresh, dashboard priorities panel | `feat(016)` |
 | 2026-11-04 | 017 | AI Agent core: streaming OpenAI-compatible client, SSE chat endpoint, read-only CRM tools with grounding, conversation history, interaction logging, prompt UI + read trace | `feat(017)` |
+| 2026-11-04 | 018 | Agent capabilities: summarize, draft follow-up, next best action, explain score; structured capability artifacts; save-as-note and confirmed scheduling actions; notes API + record notes UI | `feat(018)` |
 
 ## Notes
 
@@ -223,7 +230,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 012 reminders are in-app only: scheduled bookings starting within 24 hours, labelled `1h` when within an hour and `24h` otherwise. No SMTP.
 - 012 UI is a week agenda calendar and a day timeline, switched with a view control; bookings are rendered in the org timezone from settings. The side panel creates/edits bookings, links a lead and/or opportunity, and completes, cancels, or marks no-show.
 - 012 frontend time helpers convert wall-clock org-local date/time to UTC (`wallTimeToUtc`) and back for display, so bookings stay stored UTC while rendered in the org timezone.
-- 012 test fixtures create unique rep/manager users because bookings have no archive/delete; this keeps repeated integration runs isolated. The RBAC users-list test now requests `limit=100` because accumulated test users exceed the first page.
+- 012 test fixtures create unique rep/manager users because bookings have no archive/delete; this keeps repeated integration runs isolated. The RBAC users-list test now paginates because accumulated test users exceed one page.
 - 013 adds the pure `backend/src/availability/availability.ts` module: `computeAvailability({ rangeStart, rangeEnd, durationMinutes, workingHours, timezone, bookings, now?, intervalMinutes? })` returns UTC slots at 15-minute starts, and `hasConflict(start, end, bookings)` uses half-open intervals. Only `scheduled` bookings block; cancelled/completed/no-show are ignored.
 - 013 `GET /bookings/availability?meeting_type=…&from=YYYY-MM-DD&to=YYYY-MM-DD[&owner=me|<id>]` returns `{ timezone, meeting_type, duration, slots: [{ start_at, end_at }] }`. Reps are always scoped to themselves; managers/admins can query another active owner. Working hours and timezone come from org settings.
 - 013 booking create/update re-check conflicts inside a transaction, serialize per owner with `pg_advisory_xact_lock(hashtextextended(owner_id, 0))`, exclude the edited row, and return `409 booking_conflict` when the slot was taken after the client check. No schema change.
@@ -244,8 +251,16 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 016 `GET /insights` regenerates from live records, upserts the current batch into `ai_insights` without deleting history, and returns `{ items, generated_at }` ordered critical → warning → info then `related_at` descending. `POST /insights/refresh` is the explicit refresh action; both are authenticated and role-scoped (managers/admins team-wide, reps owned records).
 - 016 `ai_insights` is a cache only; stale rows from older batches remain but are excluded by `batch_id`. The dashboard summary now also returns `insights`, and its panel renders severity marks, messages, and links to the related lead/deal.
 - 017 extends the LLM contract: `complete()` keeps JSON mode for enrichment/planning, and `LlmStreamingClient.stream()` consumes OpenAI-compatible `data:` SSE deltas. Base URL, model, and key come from `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_API_KEY`; defaults remain local/free.
-- 017 `POST /agent/chat` takes `{ message, history }` where history is client-held user/assistant turns (last 20, each ≤4,000 chars). It validates before opening the stream, then sends SSE events: `start`, `tool_call`, `delta`, `done`, `error`. `done` carries the interaction id, final text, and public tool trace.
+- 017 `POST /agent/chat` takes `{ message, history }` where history is client-held user/assistant turns (last 20, each ≤4,000 chars). It validates before opening the stream, then sends SSE events: `start`, `tool_call`, `delta`, `done`, `error`. `done` carries the interaction id, final text, public capability artifacts, and public tool trace.
 - 017 read tools (`list_leads`, `get_lead`, `list_opportunities`, `get_opportunity`) share a contract with name, JSON input schema, `read_only: true`, and `execute(actor)`. Lists are actor-scoped, capped at 20, and enriched with `last_activity_at`. Max 3 tool calls and a 12k-character result budget ground the final prompt.
 - 017 tool selection asks the LLM for JSON `tool_calls`; malformed/empty plans fall back to lead/deal keyword reads. Tool failures are reported in the `tool_call` event without mutating data. The final answer prompt is instructed to use only tool data and never claim writes.
 - 017 logs every chat as `ai_interactions` (`kind='agent_chat'`, `related_type='agent'`, prompt, final text or error, `answered`/`failed`). LLM failures stream a friendly `error` event and log `llm_unavailable`; no CRM writes are possible in this slice.
 - 017 UI replaces the Agent placeholder with a streaming conversation, prompt box, suggestion chips, new-chat reset, grounded-read trace, session status, and last interaction id. The page is client-held history and uses the authenticated `/api` proxy for SSE.
+- 018 adds `GET /notes` and `POST /notes` for lead/opportunity notes with author information, parent-record permissions, a 25-row default page (max 100), and a 10,000-character body cap. Lead and opportunity detail pages now show a shared `RecordNotes` panel with an add-note form.
+- 018 adds four capability read tools: `summarize_record`, `draft_followup`, `next_best_action`, and `explain_lead_score`. They resolve a named record by id or distinctive search, reject ambiguous/missing names, and load the record plus recent notes/activities (and linked deals for a lead).
+- 018 `explain_lead_score` uses `LeadsService.scorePreview()`, which computes the same deterministic `006` result without persisting `lead.score`; the normal score action still persists.
+- 018 lead list search now also matches the concatenated first + last name, so a full display name resolves without knowing a record id.
+- 018 `done` events include `artifacts: [{ kind, record_type, record_id, record_name, href, score? }]`. Kinds are `summary`, `draft`, `next_action`, and `score_explanation`; score artifacts carry the deterministic value, band, and four reasons. The full capability payload stays server-side in the grounded prompt.
+- 018 drafts are never sent or saved automatically. The UI renders a draft card with Copy and Save as note; Save as note creates a `notes` row only on click. Next best action renders a Schedule form prefilled with a follow-up task/date; the activity is created only when the user confirms.
+- 018 capabilities stream through the existing chat endpoint and are logged as `agent_chat` interactions. If every selected tool fails, the service emits `tool_error` with the tool message and logs `failed` rather than asking the LLM to improvise.
+- 018 UI: capability cards for summary/draft/next action/score, capability tool labels in the read trace, and the agent session is labelled “Read-only agent” with saved actions requiring confirmation.

@@ -11,6 +11,7 @@ import { DatabaseModule } from './database/database.module';
 import { HealthController } from './health/health.controller';
 import { InsightsModule } from './insights/insights.module';
 import { LeadsModule } from './leads/leads.module';
+import { NotesModule } from './notes/notes.module';
 import { OpportunitiesModule } from './opportunities/opportunities.module';
 import { PipelinesModule } from './pipelines/pipelines.module';
 import { SettingsModule } from './settings/settings.module';
@@ -29,6 +30,7 @@ import { UsersModule } from './users/users.module';
     OpportunitiesModule,
     DashboardModule,
     InsightsModule,
+    NotesModule,
     AgentModule,
   ],
   controllers: [HealthController],

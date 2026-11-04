@@ -4,7 +4,7 @@ import { LeadsService } from '../src/leads/leads.service';
 import { OpportunitiesService } from '../src/opportunities/opportunities.service';
 
 describe('agent CRM tools', () => {
-  it('exposes only the four core read-only tools', () => {
+  it('exposes the read-only CRM and capability tools', () => {
     const tools = new AgentToolsService(
       {} as LeadsService,
       {} as OpportunitiesService,
@@ -18,6 +18,10 @@ describe('agent CRM tools', () => {
       'get_lead',
       'list_opportunities',
       'get_opportunity',
+      'summarize_record',
+      'draft_followup',
+      'next_best_action',
+      'explain_lead_score',
     ]);
     expect(catalog.every((tool) => tool.read_only)).toBe(true);
     expect(catalog.every((tool) => tool.input_schema)).toBe(true);

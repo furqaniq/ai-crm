@@ -2165,3 +2165,138 @@ a { color: var(--cobalt); text-underline-offset: 2px; }
   .composer .btn { width: 100%; }
   .agent-module .msg { max-width: 100%; }
 }
+
+/* ---------- agent capability artifacts ---------- */
+
+.agent-artifact {
+  margin-top: 12px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  padding: 12px 13px;
+}
+.agent-artifact-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.agent-artifact-kicker {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--signal-ink);
+}
+.agent-artifact-link {
+  color: var(--cobalt);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.agent-artifact-link:hover { text-decoration: underline; }
+.agent-artifact-note {
+  margin: 7px 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.agent-artifact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.agent-artifact-status,
+.agent-artifact-error {
+  margin: 9px 0 0;
+  font-size: 12.5px;
+}
+.agent-artifact-status { color: var(--won); }
+.agent-artifact-error { color: var(--signal-ink); }
+.agent-artifact-form {
+  display: grid;
+  gap: 9px;
+  margin-top: 10px;
+}
+.artifact-form-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.7fr) minmax(180px, 1fr);
+  gap: 9px;
+}
+.agent-artifact-form .field { display: grid; gap: 5px; }
+.agent-artifact-form label {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.agent-artifact-form input,
+.agent-artifact-form select {
+  width: 100%;
+  border: 1px solid var(--rule);
+  background: var(--white);
+  color: var(--ink);
+  padding: 8px 9px;
+  font: inherit;
+  font-size: 13.5px;
+}
+.artifact-score-line {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin-top: 6px;
+}
+.artifact-score-line strong {
+  font-size: 30px;
+  line-height: 1;
+}
+.artifact-band {
+  border: 1px solid currentColor;
+  padding: 1px 6px;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.artifact-band--hot { color: var(--signal-ink); }
+.artifact-band--warm { color: #9a6200; }
+.artifact-band--cold { color: var(--cobalt); }
+.artifact-band--inactive { color: var(--muted); }
+.artifact-factors {
+  margin: 9px 0 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.artifact-factors li + li { margin-top: 3px; }
+
+/* ---------- record notes ---------- */
+
+.record-note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.record-note {
+  border-left: 3px solid var(--rule);
+  padding: 2px 0 2px 11px;
+}
+.record-note-body {
+  margin: 0;
+  white-space: pre-wrap;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.record-note-meta {
+  margin-top: 5px;
+  color: var(--muted);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 560px) {
+  .artifact-form-row { grid-template-columns: 1fr; }
+}

@@ -174,7 +174,7 @@ export class LeadsService {
       values.push(`%${search}%`);
       const index = values.length;
       conditions.push(
-        `(l.first_name ILIKE $${index} OR l.last_name ILIKE $${index} OR l.company ILIKE $${index} OR l.email ILIKE $${index})`,
+        `(l.first_name ILIKE $${index} OR l.last_name ILIKE $${index} OR (l.first_name || ' ' || l.last_name) ILIKE $${index} OR l.company ILIKE $${index} OR l.email ILIKE $${index})`,
       );
     }
 
@@ -602,6 +602,19 @@ export class LeadsService {
     return { score: result, lead: toLead(full) };
   }
 
+  async scorePreview(actor: Actor, id: string) {
+    const row = await this.findRow(id);
+
+    if (!row || !canViewRecord(actor, { type: 'lead', ownerId: row.owner_id })) {
+      throw notFound();
+    }
+
+    return {
+      score: await this.buildScore(row),
+      lead: toLead(row),
+    };
+  }
+
   private async scoreAndPersist(id: string): Promise<LeadScoreResult> {
     const row = await this.findRow(id);
 
@@ -609,8 +622,20 @@ export class LeadsService {
       throw notFound();
     }
 
-    const activity = await this.activitySummary(id);
-    const result = scoreLead({
+    const result = await this.buildScore(row);
+
+    await this.db.query('UPDATE leads SET score = $1 WHERE id = $2', [
+      result.value,
+      id,
+    ]);
+
+    return result;
+  }
+
+  private async buildScore(row: LeadRow): Promise<LeadScoreResult> {
+    const activity = await this.activitySummary(row.id);
+
+    return scoreLead({
       lead: {
         company: row.company,
         email: row.email,
@@ -623,13 +648,6 @@ export class LeadsService {
       activity,
       now: new Date(),
     });
-
-    await this.db.query('UPDATE leads SET score = $1 WHERE id = $2', [
-      result.value,
-      id,
-    ]);
-
-    return result;
   }
 
   private async activitySummary(

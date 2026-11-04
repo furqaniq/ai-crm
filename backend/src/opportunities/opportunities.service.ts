@@ -16,6 +16,7 @@ export interface OpportunityLead {
   first_name: string;
   last_name: string;
   company: string | null;
+  score: number | null;
 }
 
 export interface Opportunity {
@@ -744,6 +745,7 @@ function toOpportunity(row: OpportunityRow): Opportunity {
             first_name: row.lead_first_name,
             last_name: row.lead_last_name,
             company: row.lead_company,
+            score: row.lead_score,
           }
         : null,
   };

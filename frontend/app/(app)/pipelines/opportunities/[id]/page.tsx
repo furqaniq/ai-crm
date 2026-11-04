@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { apiFetch } from '@/lib/api';
 import { ActivityPanel } from '@/components/activity-panel';
+import { RecordNotes } from '@/components/record-notes';
 import {
   formatDateOnly,
   formatDateTime,
@@ -559,6 +560,11 @@ export default function OpportunityDetailPage() {
           </div>
         </section>
       )}
+
+      <RecordNotes
+        relatedType="opportunity"
+        relatedId={opportunity.id}
+      />
 
       <ActivityPanel
         relatedType="opportunity"
