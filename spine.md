@@ -79,3 +79,4 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 001 uses `@node-rs/argon2` (prebuilt bindings) instead of `argon2` so Node 20 container images build without native toolchains.
 - 002 auth: access JWT held in memory, refresh JWT in an httpOnly `SameSite=Lax` cookie; the frontend proxies `/api` to the backend via Next rewrites so the cookie is first-party.
 - 002 login is rate limited to 5 attempts/min per email + IP (in-memory).
+- UI must use the Relay design from `ui-samples/`: `app.css` tokens/classes (paper/ink/signal, Archivo, hairline structure), the split login gate, and the rail shell. The frontend imports a copy of that stylesheet as `app/globals.css`; do not invent a separate visual system.

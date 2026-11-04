@@ -6,17 +6,15 @@ export function ModulePlaceholder({
   description: string;
 }) {
   return (
-    <section>
-      <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
-      <p className="mt-1 text-sm text-slate-500">{description}</p>
+    <section className="sec">
+      <div className="sec-head">
+        <h2>{title}</h2>
+        <span className="sec-note">coming in this module</span>
+      </div>
 
-      <div className="mt-8 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-        <p className="text-sm font-medium text-slate-700">
-          coming in this module
-        </p>
-        <p className="mt-1 text-sm text-slate-400">
-          This destination is a placeholder for now.
-        </p>
+      <div className="empty">
+        <strong>This destination is a placeholder for now.</strong>
+        <p>{description}</p>
       </div>
     </section>
   );
