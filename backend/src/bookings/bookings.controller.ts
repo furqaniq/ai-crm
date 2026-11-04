@@ -32,6 +32,11 @@ export class BookingsController {
     return this.bookings.types();
   }
 
+  @Get('public-link')
+  publicLink(@Req() request: AuthedRequest) {
+    return this.bookings.publicLink(actor(request));
+  }
+
   @Get('reminders')
   reminders(@Req() request: AuthedRequest) {
     return this.bookings.reminders(actor(request));

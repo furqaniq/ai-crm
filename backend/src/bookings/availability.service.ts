@@ -22,19 +22,6 @@ export class AvailabilityService {
 
   async slots(actor: Actor, query: Record<string, unknown>) {
     const fields: ErrorFields = {};
-    const meetingType = one(query.meeting_type)?.trim() ?? '';
-    const type = MEETING_TYPES.find((entry) => entry.type === meetingType);
-    const from = dateKeyField(query.from, fields, 'from');
-    const to = dateKeyField(query.to, fields, 'to');
-
-    if (!type) {
-      fields.meeting_type = 'Meeting type must be discovery, demo, or follow_up';
-    }
-
-    if (from && to && from > to) {
-      fields.from = 'From must be on or before to';
-    }
-
     let ownerId = actor.id;
 
     if (actor.role !== 'rep') {
@@ -53,10 +40,6 @@ export class AvailabilityService {
       throw validation(fields);
     }
 
-    if (!type || !from || !to) {
-      throw validation({ from: 'A date range is required' });
-    }
-
     if (actor.role !== 'rep' && ownerId !== actor.id) {
       const user = await this.db.query(
         'SELECT 1 FROM users WHERE id = $1 AND is_active = true',
@@ -66,6 +49,35 @@ export class AvailabilityService {
       if (!user.rowCount) {
         throw validation({ owner: 'Owner not found' });
       }
+    }
+
+    return this.publicSlots(ownerId, query);
+  }
+
+  async publicSlots(
+    ownerId: string,
+    query: Record<string, unknown>,
+  ) {
+    const fields: ErrorFields = {};
+    const meetingType = one(query.meeting_type)?.trim() ?? '';
+    const type = MEETING_TYPES.find((entry) => entry.type === meetingType);
+    const from = dateKeyField(query.from, fields, 'from');
+    const to = dateKeyField(query.to, fields, 'to');
+
+    if (!type) {
+      fields.meeting_type = 'Meeting type must be discovery, demo, or follow_up';
+    }
+
+    if (from && to && from > to) {
+      fields.from = 'From must be on or before to';
+    }
+
+    if (Object.keys(fields).length > 0) {
+      throw validation(fields);
+    }
+
+    if (!type || !from || !to) {
+      throw validation({ from: 'A date range is required' });
     }
 
     const org = await this.settings.get();

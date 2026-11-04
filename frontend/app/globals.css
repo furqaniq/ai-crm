@@ -1897,3 +1897,47 @@ a { color: var(--cobalt); text-underline-offset: 2px; }
   border-color: var(--ink);
   color: var(--paper);
 }
+
+/* ---------- public booking page ---------- */
+
+.book-panel { max-width: 620px; }
+.book-eyebrow {
+  display: block;
+  margin-bottom: 8px;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--signal-ink);
+}
+.book-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  margin: 22px 0;
+  padding: 16px 18px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+}
+.book-summary dt { margin-bottom: 2px; }
+.book-summary dd { margin: 0; font-size: 14.5px; font-weight: 600; }
+.book-slot-grid { max-height: 210px; overflow-y: auto; padding-right: 2px; }
+
+.public-link-box {
+  display: grid;
+  gap: 8px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+.public-link-row { display: flex; gap: 6px; }
+.public-link-row input {
+  min-width: 0;
+  flex: 1 1 auto;
+  font: inherit;
+  font-size: 12px;
+  padding: 7px 8px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink);
+}

@@ -29,7 +29,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 011 | Activities | AFK | 004, 009 | `done` | `feat(011)` |
 | 012 | Bookings calendar + reminders | AFK | 002 | `done` | `feat(012)` |
 | 013 | Availability engine | AFK | 012 | `done` | `feat(013)` |
-| 014 | Public booking link | AFK | 012, 013 | `todo` | — |
+| 014 | Public booking link | AFK | 012, 013 | `done` | `feat(014)` |
 | 015 | Dashboard | AFK | 009, 011, 012 | `todo` | — |
 | 016 | AI insights | AFK | 009, 011 | `todo` | — |
 | 017 | AI Agent core | AFK | 004, 009 | `todo` | — |
@@ -118,6 +118,11 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 013 | Availability API removes booked slots and restores cancelled ones; booked days are revalidated on create/update | green |
 | 2026-11-04 | 013 | Concurrent creation of the same slot yields one success and one `409 booking_conflict` | green |
 | 2026-11-04 | 013 | UI smoke: slot chips from availability, booked slots removed, and a duplicate submit shows the conflict | green |
+| 2026-11-04 | 014 | Each owner gets a stable public token; public config exposes org, owner name, timezone, working hours, and meeting types without auth | green |
+| 2026-11-04 | 014 | Public availability uses the same engine, and a public booking creates a scheduled `source: public` record with prospect name/email for the owner | green |
+| 2026-11-04 | 014 | Taken/outside-hours slots are rejected with `409 slot_unavailable`; prospect name/email validation and token lookup are enforced | green |
+| 2026-11-04 | 014 | Public booking attempts are rate limited to 10 per hour per IP | green |
+| 2026-11-04 | 014 | UI smoke: copy the share link, open `/book/:token` unauthenticated, book a slot, see confirmation, and verify the owner calendar entry | green |
 
 ## Completion log
 
@@ -138,6 +143,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 011 | Activities: CRUD + completion API for leads and opportunities, due-date filters, parent-record permissions, lead/opportunity activity timelines with add/filter/complete UI | `feat(011)` |
 | 2026-11-04 | 012 | Bookings: calendar API + status lifecycle, meeting-type durations, lead/opportunity links, owner/date scoping, 24h/1h reminders, week/day calendar UI with create/edit/reschedule/complete/cancel/no-show | `feat(012)` |
 | 2026-11-04 | 013 | Availability: pure slot engine + conflict detection, availability endpoint, transactional revalidation with per-owner advisory locks, slot chips in the booking UI | `feat(013)` |
+| 2026-11-04 | 014 | Public booking: per-owner token/link, public config + availability, prospect validation and public bookings, IP rate limit, standalone `/book/:token` UI, share/copy link in bookings | `feat(014)` |
 
 ## Notes
 
@@ -201,3 +207,8 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 013 `GET /bookings/availability?meeting_type=…&from=YYYY-MM-DD&to=YYYY-MM-DD[&owner=me|<id>]` returns `{ timezone, meeting_type, duration, slots: [{ start_at, end_at }] }`. Reps are always scoped to themselves; managers/admins can query another active owner. Working hours and timezone come from org settings.
 - 013 booking create/update re-check conflicts inside a transaction, serialize per owner with `pg_advisory_xact_lock(hashtextextended(owner_id, 0))`, exclude the edited row, and return `409 booking_conflict` when the slot was taken after the client check. No schema change.
 - 013 the internal booking UI shows availability slot chips for the chosen meeting type/date; choosing a chip sets the start time, booked slots disappear, and a conflicting manual submit surfaces the server message. Internal bookings are still not hard-restricted to working hours; the engine governs the offered slots.
+- 014 adds migration `010_public_booking_link.sql`: `users.booking_token uuid NOT NULL DEFAULT gen_random_uuid()` with a unique index. The token is not included in users/auth responses; owners fetch it via authenticated `GET /bookings/public-link`.
+- 014 public API (no auth): `GET /public/bookings/:token` returns owner name, org name, timezone, working hours, and meeting types; `GET /public/bookings/:token/availability` returns engine slots; `POST /public/bookings/:token` takes `{ meeting_type, start_at, prospect_name, prospect_email }`.
+- 014 public booking requires the requested time to be an exact engine slot, writes `status: scheduled` + `source: public` with prospect name/email, and rechecks conflicts under the same per-owner advisory lock as internal bookings. Taken or outside-hours times return `409 slot_unavailable`; invalid prospect data returns `400`.
+- 014 public booking attempts are limited to 10/hour per IP (in-memory), and prospect self-cancel/reschedule remains out of scope.
+- 014 UI: authenticated bookings show a copyable/openable share link; `/book/:token` is a standalone public page outside the auth shell with meeting type, date, slot selection, name/email, and a confirmation summary. Public bookings appear in the owner calendar with the prospect name.

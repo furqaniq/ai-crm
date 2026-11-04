@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import {
@@ -114,6 +115,8 @@ export default function BookingsPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [slots, setSlots] = useState<AvailabilitySlot[]>([]);
   const [slotLoading, setSlotLoading] = useState(false);
+  const [publicToken, setPublicToken] = useState('');
+  const [origin, setOrigin] = useState('');
 
   const weekStart = startOfWeekDateKey(cursor);
   const keys = useMemo(
@@ -134,7 +137,14 @@ export default function BookingsPage() {
       apiFetch('/bookings/types'),
       apiFetch('/leads?limit=100'),
       apiFetch('/opportunities?limit=100'),
-    ]).then(async ([settingsResponse, typeResponse, leadResponse, oppResponse]) => {
+      apiFetch('/bookings/public-link'),
+    ]).then(async ([
+      settingsResponse,
+      typeResponse,
+      leadResponse,
+      oppResponse,
+      linkResponse,
+    ]) => {
       if (cancelled) return;
 
       if (settingsResponse.ok) {
@@ -156,11 +166,20 @@ export default function BookingsPage() {
         const data = await oppResponse.json();
         setOpportunities(data.items as OpportunityOption[]);
       }
+
+      if (linkResponse.ok) {
+        const data = await linkResponse.json();
+        setPublicToken(data.token as string);
+      }
     });
 
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
   }, []);
 
   useEffect(() => {
@@ -420,6 +439,22 @@ export default function BookingsPage() {
     value.replace('_', ' ');
   const duration = (value: string) =>
     types.find((entry) => entry.type === value)?.duration ?? 0;
+  const publicLink =
+    publicToken && origin ? `${origin}/book/${publicToken}` : '';
+
+  async function copyPublicLink() {
+    if (!publicLink) return;
+
+    try {
+      await navigator.clipboard.writeText(publicLink);
+      setNotice({ kind: 'ok', text: 'Public booking link copied.' });
+    } catch {
+      setNotice({
+        kind: 'error',
+        text: 'Unable to copy automatically. Select the link to copy it.',
+      });
+    }
+  }
 
   return (
     <section className="sec">
@@ -842,6 +877,38 @@ export default function BookingsPage() {
                     <span className="type-dur mono">{entry.duration} min</span>
                   </div>
                 ))}
+              </div>
+              <div className="public-link-box">
+                <span className="meta-label">Shareable booking link</span>
+                {publicLink ? (
+                  <>
+                    <div className="public-link-row">
+                      <input
+                        readOnly
+                        value={publicLink}
+                        aria-label="Public booking link"
+                        onFocus={(event) => event.target.select()}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn--sm"
+                        onClick={() => void copyPublicLink()}
+                      >
+                        Copy
+                      </button>
+                    </div>
+                    <Link
+                      href={`/book/${publicToken}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="sec-link"
+                    >
+                      Open public page
+                    </Link>
+                  </>
+                ) : (
+                  <span className="field-note">Loading link…</span>
+                )}
               </div>
               <p className="booking-hint">
                 Select a booking to edit or complete it, or create a new one.

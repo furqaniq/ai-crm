@@ -101,6 +101,19 @@ export class BookingsService {
     };
   }
 
+  async publicLink(actor: Actor) {
+    const result = await this.db.query<{ booking_token: string }>(
+      'SELECT booking_token FROM users WHERE id = $1',
+      [actor.id],
+    );
+
+    if (!result.rows[0]) {
+      throw new ApiError(404, 'not_found', 'User not found');
+    }
+
+    return { token: result.rows[0].booking_token };
+  }
+
   async list(actor: Actor, query: Record<string, unknown>) {
     const fields: ErrorFields = {};
     const conditions: string[] = [];
