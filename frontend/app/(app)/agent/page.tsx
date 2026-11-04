@@ -98,10 +98,12 @@ export default function AgentPage() {
   const [interactionId, setInteractionId] = useState<string | null>(null);
   const [proposal, setProposal] = useState<AgentProposal | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lastPrompt, setLastPrompt] = useState<string | null>(null);
   const [providers, setProviders] = useState<LlmProvider[]>([]);
   const [selectedProvider, setSelectedProvider] = useState<string | null>(null);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [modelBusy, setModelBusy] = useState<string | null>(null);
+  const [modelLoading, setModelLoading] = useState(false);
   const [modelError, setModelError] = useState<string | null>(null);
   const [modelCommand, setModelCommand] = useState('/model');
   const threadRef = useRef<HTMLDivElement>(null);
@@ -203,6 +205,7 @@ export default function AgentPage() {
     }
 
     const display = options?.display ?? prompt;
+    setLastPrompt(prompt);
 
     const history = messages
       .filter(
@@ -438,6 +441,7 @@ export default function AgentPage() {
     setModelCommand(raw);
     setModelPickerOpen(true);
     setModelError(null);
+    setModelLoading(true);
     setInput('');
     setSlashHint(null);
 
@@ -457,6 +461,8 @@ export default function AgentPage() {
       setModelError(
         caught instanceof Error ? caught.message : 'Unable to load models',
       );
+    } finally {
+      setModelLoading(false);
     }
   }
 
@@ -675,11 +681,14 @@ export default function AgentPage() {
             </div>
           )}
 
-          <form className="composer" onSubmit={submit}>
+          <form className="composer" onSubmit={submit} aria-label="Message Relay">
             <button
               type="button"
               className="composer-slash"
               aria-label="Open slash commands"
+              aria-haspopup="listbox"
+              aria-expanded={menuOpen}
+              aria-controls="slash-command-menu"
               title="Slash commands"
               disabled={streaming}
               onClick={openSlash}
@@ -699,6 +708,7 @@ export default function AgentPage() {
               aria-autocomplete="list"
               aria-expanded={menuOpen}
               aria-controls="slash-command-menu"
+              aria-describedby="agent-composer-note"
               aria-activedescendant={
                 menuOpen && filteredCommands[activeIndex]
                   ? `slash-command-${filteredCommands[activeIndex].name}`
@@ -725,7 +735,7 @@ export default function AgentPage() {
           {modelPickerOpen && (
             <div
               className="model-picker"
-              role="listbox"
+              role="dialog"
               aria-label="Choose an AI model"
             >
               <div className="model-picker-head">
@@ -739,11 +749,22 @@ export default function AgentPage() {
                 </button>
               </div>
               {modelError && (
-                <p className="model-picker-error" role="alert">
-                  {modelError}
-                </p>
+                <div className="model-picker-error" role="alert">
+                  <p>{modelError}</p>
+                  <button
+                    type="button"
+                    className="btn btn--sm btn--ghost"
+                    onClick={() => void openModelPicker(modelCommand)}
+                  >
+                    Retry
+                  </button>
+                </div>
               )}
-              {providers.length === 0 ? (
+              {modelLoading ? (
+                <p className="model-picker-empty" role="status">
+                  Loading models…
+                </p>
+              ) : providers.length === 0 ? (
                 <p className="model-picker-empty">
                   No providers are configured in LLM_PROVIDERS.
                 </p>
@@ -752,8 +773,7 @@ export default function AgentPage() {
                   <button
                     key={provider.id}
                     type="button"
-                    role="option"
-                    aria-selected={selectedProvider === provider.id}
+                    aria-pressed={selectedProvider === provider.id}
                     className={`model-option${
                       selectedProvider === provider.id
                         ? ' model-option--active'
@@ -774,7 +794,7 @@ export default function AgentPage() {
               {slashHint}
             </p>
           )}
-          <p className="composer-note">
+          <p className="composer-note" id="agent-composer-note">
             Type / for commands · reads stream · writes wait for your
             confirmation
           </p>
@@ -872,9 +892,19 @@ export default function AgentPage() {
             )}
           </div>
           {error && (
-            <p className="agent-side-error" role="alert">
-              {error}
-            </p>
+            <div className="agent-side-error" role="alert">
+              <p>{error}</p>
+              {lastPrompt && (
+                <button
+                  type="button"
+                  className="btn btn--sm btn--ghost"
+                  disabled={streaming}
+                  onClick={() => void sendPrompt(lastPrompt)}
+                >
+                  Try again
+                </button>
+              )}
+            </div>
           )}
           <button
             type="button"

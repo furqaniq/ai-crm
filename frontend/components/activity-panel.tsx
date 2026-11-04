@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { recurrenceLabel, ActivityRecurrence } from '@/lib/recurrence';
 import { formatDateTime, responseError } from '@/lib/ui';
+import { EmptyState, InlineError, LoadingState } from '@/components/states';
 
 interface Activity {
   id: string;
@@ -192,9 +193,13 @@ export function ActivityPanel({ relatedType, relatedId }: ActivityPanelProps) {
         </p>
       )}
       {error && (
-        <p className="notice notice--error" role="status" aria-live="polite">
-          {error}
-        </p>
+        <InlineError
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setReloadKey((current) => current + 1);
+          }}
+        />
       )}
 
       <form className="activity-form" onSubmit={createActivity}>
@@ -250,13 +255,31 @@ export function ActivityPanel({ relatedType, relatedId }: ActivityPanelProps) {
       </form>
 
       {loading ? (
-        <div className="empty">Loading activities…</div>
+        <LoadingState label="Loading activities" variant="list" rows={3} />
       ) : activities.length === 0 ? (
-        <div className="empty">
-          {filter === 'all'
-            ? 'No activities yet.'
-            : `No ${FILTERS.find((option) => option.value === filter)?.label.toLowerCase()} activities.`}
-        </div>
+        <EmptyState
+          title={
+            filter === 'all'
+              ? 'No activities yet.'
+              : `No ${FILTERS.find((option) => option.value === filter)?.label.toLowerCase()} activities.`
+          }
+          hint={
+            filter === 'all'
+              ? 'Add a task, call, email, or meeting to keep the record moving.'
+              : 'Try another filter or add a new activity above.'
+          }
+          action={
+            <button
+              type="button"
+              className="btn btn--sm"
+              onClick={() =>
+                document.getElementById(`${relatedType}-activity-subject`)?.focus()
+              }
+            >
+              Add activity
+            </button>
+          }
+        />
       ) : (
         <ul className="activity-list">
           {activities.map((activity) => {

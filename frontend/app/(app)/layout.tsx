@@ -156,6 +156,9 @@ export default function AppLayout({
 
   return (
     <div className="app">
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
       <aside className="rail">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true" />
@@ -191,7 +194,7 @@ export default function AppLayout({
         </div>
       </aside>
 
-      <div className="main">
+      <main className="main" id="main-content">
         <header className="topbar">
           <h1 className="page-title">{title}</h1>
           <div className="topbar-actions">
@@ -206,7 +209,7 @@ export default function AppLayout({
         </header>
 
         {children}
-      </div>
+      </main>
     </div>
   );
 }

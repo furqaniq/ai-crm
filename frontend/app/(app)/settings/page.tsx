@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { AuthUser, useAuth } from '@/lib/auth';
 import { apiFetch } from '@/lib/api';
+import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 
 interface UserRow {
   id: string;
@@ -55,6 +56,9 @@ export default function SettingsPage() {
 
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [settingsLoading, setSettingsLoading] = useState(true);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [settingsReloadKey, setSettingsReloadKey] = useState(0);
 
   const [orgName, setOrgName] = useState('');
   const [timezone, setTimezone] = useState('UTC');
@@ -68,6 +72,9 @@ export default function SettingsPage() {
   const [newPassword, setNewPassword] = useState('');
 
   const [people, setPeople] = useState<UserRow[] | null>(null);
+  const [peopleLoading, setPeopleLoading] = useState(true);
+  const [peopleError, setPeopleError] = useState<string | null>(null);
+  const [peopleReloadKey, setPeopleReloadKey] = useState(0);
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newRole, setNewRole] = useState('rep');
@@ -77,24 +84,36 @@ export default function SettingsPage() {
     let cancelled = false;
 
     async function loadSettings() {
-      const response = await apiFetch('/settings');
+      setSettingsLoading(true);
+      setSettingsError(null);
 
-      if (!response.ok) {
-        if (!cancelled) {
-          setNotice({ kind: 'error', text: await errorMessage(response) });
+      try {
+        const response = await apiFetch('/settings');
+
+        if (!response.ok) {
+          throw new Error(await errorMessage(response));
         }
-        return;
-      }
 
-      const data = (await response.json()) as { settings: OrgSettings };
+        const data = (await response.json()) as { settings: OrgSettings };
 
-      if (!cancelled) {
-        setOrgName(data.settings.org_name);
-        setTimezone(data.settings.timezone);
-        setCurrency(data.settings.currency);
-        setDays(data.settings.working_hours.days);
-        setStart(data.settings.working_hours.start);
-        setEnd(data.settings.working_hours.end);
+        if (!cancelled) {
+          setOrgName(data.settings.org_name);
+          setTimezone(data.settings.timezone);
+          setCurrency(data.settings.currency);
+          setDays(data.settings.working_hours.days);
+          setStart(data.settings.working_hours.start);
+          setEnd(data.settings.working_hours.end);
+        }
+      } catch (caught) {
+        if (!cancelled) {
+          setSettingsError(
+            caught instanceof Error ? caught.message : 'Request failed',
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setSettingsLoading(false);
+        }
       }
     }
 
@@ -103,7 +122,7 @@ export default function SettingsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [settingsReloadKey]);
 
   useEffect(() => {
     setProfileName(user?.name ?? '');
@@ -115,6 +134,8 @@ export default function SettingsPage() {
     }
 
     let cancelled = false;
+    setPeopleLoading(true);
+    setPeopleError(null);
 
     apiFetch('/users?limit=100')
       .then(async (response) => {
@@ -130,17 +151,21 @@ export default function SettingsPage() {
       })
       .catch((caught: unknown) => {
         if (!cancelled) {
-          setNotice({
-            kind: 'error',
-            text: caught instanceof Error ? caught.message : 'Request failed',
-          });
+          setPeopleError(
+            caught instanceof Error ? caught.message : 'Request failed',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setPeopleLoading(false);
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [isAdmin]);
+  }, [isAdmin, peopleReloadKey]);
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -410,6 +435,15 @@ export default function SettingsPage() {
           </span>
         </div>
 
+        {settingsLoading ? (
+          <LoadingState label="Loading organization settings" variant="detail" />
+        ) : settingsError ? (
+          <ErrorState
+            title="We could not load organization settings."
+            message={settingsError}
+            onRetry={() => setSettingsReloadKey((current) => current + 1)}
+          />
+        ) : (
         <div className="settings-panel">
           <form className="settings-form" onSubmit={saveOrganization}>
             <div className="form-row">
@@ -512,6 +546,7 @@ export default function SettingsPage() {
             )}
           </form>
         </div>
+        )}
       </section>
 
       {isAdmin && (
@@ -521,6 +556,16 @@ export default function SettingsPage() {
             <span className="sec-note">{people?.length ?? 0} in this workspace</span>
           </div>
 
+          {peopleLoading ? (
+            <LoadingState label="Loading people" variant="table" rows={4} />
+          ) : peopleError ? (
+            <ErrorState
+              title="We could not load people."
+              message={peopleError}
+              onRetry={() => setPeopleReloadKey((current) => current + 1)}
+            />
+          ) : (
+          <>
           <div className="settings-panel">
             <form className="settings-form" onSubmit={createPerson}>
               <div className="form-row">
@@ -587,6 +632,21 @@ export default function SettingsPage() {
             </form>
           </div>
 
+          {people && people.length === 0 ? (
+            <EmptyState
+              title="No people yet."
+              hint="Add a teammate with the form above to give them access."
+              action={
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  onClick={() => document.getElementById('person-name')?.focus()}
+                >
+                  Add person
+                </button>
+              }
+            />
+          ) : (
           <div className="table-scroll">
             <table className="lead-table">
               <thead>
@@ -655,6 +715,9 @@ export default function SettingsPage() {
               </tbody>
             </table>
           </div>
+          )}
+          </>
+          )}
         </section>
       )}
     </>

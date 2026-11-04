@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { apiFetch } from '@/lib/api';
 import { ActivityPanel } from '@/components/activity-panel';
 import { RecordNotes } from '@/components/record-notes';
+import { ErrorState, LoadingState } from '@/components/states';
 import {
   formatDateOnly,
   formatDateTime,
@@ -86,6 +87,7 @@ export default function OpportunityDetailPage() {
   const [stageId, setStageId] = useState('');
   const [showLose, setShowLose] = useState(false);
   const [lostReason, setLostReason] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
 
   const canManage = user?.role !== 'rep';
   const canEdit = Boolean(
@@ -150,7 +152,7 @@ export default function OpportunityDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, reloadKey]);
 
   function applyDraft(next: Opportunity) {
     setTitle(next.title);
@@ -309,7 +311,14 @@ export default function OpportunityDetailPage() {
   }
 
   if (loading) {
-    return <div className="empty">Loading opportunity…</div>;
+    return (
+      <section className="sec">
+        <div className="sec-head">
+          <h2>Opportunity</h2>
+        </div>
+        <LoadingState label="Loading opportunity" variant="detail" />
+      </section>
+    );
   }
 
   if (!opportunity) {
@@ -317,11 +326,18 @@ export default function OpportunityDetailPage() {
       <section className="sec">
         <div className="sec-head">
           <h2>Opportunity</h2>
-          <Link href="/pipelines" className="btn btn--sm btn--ghost">
-            Back to board
-          </Link>
         </div>
-        <p className="notice notice--error">{error ?? 'Opportunity not found'}</p>
+        <ErrorState
+          title="This opportunity is not available."
+          message={error ?? 'It may have been removed or you may not have access.'}
+          hint="Retry, or return to the board to choose another deal."
+          onRetry={() => setReloadKey((current) => current + 1)}
+          action={
+            <Link href="/pipelines" className="btn btn--sm btn--ghost">
+              Back to board
+            </Link>
+          }
+        />
       </section>
     );
   }

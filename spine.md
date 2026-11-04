@@ -38,7 +38,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 020 | Composer slash commands | AFK | 017, 018, 019 | `done` | `feat(020)` |
 | 021 | `/cron` recurring activity | AFK | 011, 020 | `done` | `feat(021)` |
 | 022 | `/model` admin preference | AFK | 003, 017, 020 | `done` | `feat(022)` |
-| 023 | Polish states + responsive | AFK | 009, 012, 017 | `todo` | — |
+| 023 | Polish states + responsive | AFK | 009, 012, 017 | `done` | `feat(023)` |
 | 024 | Playwright E2E | AFK | 010, 014, 019, 020 | `todo` | — |
 | 025 | `user-flows.html` | AFK | 023 | `todo` | — |
 
@@ -175,6 +175,12 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 022 | No preference falls back to `LLM_BASE_URL`/`LLM_MODEL`; a removed preferred provider emits `llm_unavailable` instead of switching | green |
 | 2026-11-04 | 022 | UI smoke: `/model` and `/provider` open the allowlist picker, selection persists, Session shows the model, and the next chat succeeds | green |
 
+| 2026-11-04 | 023 | Mock a `500` from `GET /leads` → the list shows an actionable error with Retry; clearing the mock and retrying recovers the table | green |
+| 2026-11-04 | 023 | Mock an empty `GET /leads` → the list shows “No leads yet” with an Add lead action | green |
+| 2026-11-04 | 023 | Browser smoke at 320/390/560/860/980/1180/1440 on Dashboard, Leads, Pipelines, Bookings, Agent, and Settings → no document-level horizontal scroll | green |
+| 2026-11-04 | 023 | Pipeline configuration at 390 px exposed an 80 px overflow from an absolutely positioned screen-reader label; positioning the stage scroll container fixes it | green |
+| 2026-11-04 | 023 | Keyboard smoke on the agent composer: Tab reaches the skip link first, `/` opens the listbox, arrows/Enter run `/help`, focus keeps a visible outline, and `aria-haspopup`/`aria-expanded`/`aria-controls` are present | green |
+
 ## Completion log
 
 Append one entry per finished issue. Commit and push happen through the Composio CLI immediately after the entry is written.
@@ -203,6 +209,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 020 | Slash commands: role-filtered registry, command parsing/templates, read/write execution with `slash:<name>` audit tags, keyboard/ARIA menu, registry-fed suggestion chips, mobile `/` trigger | `feat(020)` |
 | 2026-11-04 | 021 | `/cron` recurring activities: natural cadence parser, JSONB recurrence, proposal/confirm creation, next-occurrence math, timeline recurrence, dashboard/API reminders, no background job | `feat(021)` |
 | 2026-11-04 | 022 | `/model` admin preference: `LLM_PROVIDERS` allowlist, admin-only picker/API, `user_preferences` storage, per-actor LLM config, env fallback, missing-provider error, `/provider` alias | `feat(022)` |
+| 2026-11-04 | 023 | Polish pass: shared loading/empty/error states, list/detail skeletons, retry actions, responsive fixes at 1180/980/860/560, mobile shell overflow, composer/slash ARIA and focus, skip link, favicon, reduced-motion-safe skeletons | `feat(023)` |
 
 ## Notes
 
@@ -327,3 +334,10 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 022 `/model` has the `/provider` alias in both backend resolution and the frontend slash helper; the registry advertises `aliases: ['provider']`. The composer opens an allowlist picker, saves immediately with no confirmation, and updates the Session model label.
 - 022 the agent resolves the actor's saved provider on each request and passes `{ baseUrl, model }` to both planner `complete` and answer `stream`. No preference keeps the existing `LLM_BASE_URL`/`LLM_MODEL` behavior; a saved id missing from the allowlist throws `llm_unavailable` rather than falling back. `/cron` stays deterministic and does not require an LLM.
 - 022 `LLM_API_KEY` remains server-side and is applied to whichever allowlisted endpoint is selected; clients cannot supply connection details. `.env.example` and README document the JSON allowlist and `/model`.
+
+- 023 adds `frontend/components/states.tsx` with `LoadingState`, `EmptyState`, `ErrorState`, and `InlineError`. Lists use table/list/board/calendar skeletons; details use a detail skeleton; the dashboard uses a KPI/panel skeleton. Skeletons animate only when `prefers-reduced-motion` allows it.
+- 023 empty states carry a title, one-line hint, and a primary action where one exists: Add lead, New pipeline, Configure pipelines, Add activity, Add note, Add person. Detail pages show a back action when a record is missing.
+- 023 every failed list load keeps the page shell and shows a retryable error with the API message; inline action failures keep the form usable and expose Retry. Booking availability failures no longer fail silently, and the public booking page offers a retry on unavailable links.
+- 023 shell, board, calendar, dashboard, and agent were checked at 320, 390, 560, 860, 980, 1180, and 1440 px. Horizontal scrolling is contained to the board, calendar, and tables; the document stays at viewport width. Pipeline configuration needed `position: relative` on scroll containers so an absolutely positioned `.sr-only` label could not escape.
+- 023 adds a skip-to-content link, makes the app region a `<main>`, labels the composer, connects the slash button and input with `aria-haspopup`/`aria-expanded`/`aria-controls`/`aria-describedby`, keeps arrow/Enter/Esc selection, and uses `aria-pressed` for the model dialog options.
+- 023 failed loads now use the API’s message plus a plain-language hint, never raw JSON. Global focus-visible rings cover buttons, chips, cards, calendar events, slots, model options, and checkboxes. The page favicon removes the only non-auth console 404.

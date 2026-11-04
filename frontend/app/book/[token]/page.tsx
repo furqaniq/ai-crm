@@ -123,6 +123,11 @@ export default function PublicBookingPage() {
       .catch((caught: unknown) => {
         if ((caught as Error)?.name !== 'AbortError') {
           setSlots([]);
+          setError(
+            caught instanceof Error
+              ? `${caught.message} Try another date or refresh the page.`
+              : 'We could not check availability. Try another date.',
+          );
         }
       })
       .finally(() => {
@@ -217,6 +222,15 @@ export default function PublicBookingPage() {
           <p className="capture-sub">
             {error ?? 'Ask the person who shared it for a new booking link.'}
           </p>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="btn btn--sm"
+              onClick={() => window.location.reload()}
+            >
+              Try again
+            </button>
+          </div>
         </div>
       </main>
     );

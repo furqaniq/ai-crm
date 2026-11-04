@@ -14,6 +14,7 @@ import {
   zonedTimeInput,
   zonedTimeLabel,
 } from '@/lib/ui';
+import { ErrorState, LoadingState } from '@/components/states';
 
 interface OrgSettings {
   timezone: string;
@@ -102,6 +103,7 @@ export default function BookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [notice, setNotice] = useState<Notice | null>(null);
 
@@ -115,6 +117,7 @@ export default function BookingsPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [slots, setSlots] = useState<AvailabilitySlot[]>([]);
   const [slotLoading, setSlotLoading] = useState(false);
+  const [slotError, setSlotError] = useState<string | null>(null);
   const [publicToken, setPublicToken] = useState('');
   const [origin, setOrigin] = useState('');
 
@@ -216,14 +219,13 @@ export default function BookingsPage() {
 
         setBookings(bookingData.items as Booking[]);
         setReminders(reminderData.items as Reminder[]);
+        setLoadError(null);
       })
       .catch((caught: unknown) => {
         if ((caught as Error)?.name !== 'AbortError') {
-          setNotice({
-            kind: 'error',
-            text:
-              caught instanceof Error ? caught.message : 'Unable to load bookings',
-          });
+          setLoadError(
+            caught instanceof Error ? caught.message : 'Unable to load bookings',
+          );
         }
       })
       .finally(() => {
@@ -251,6 +253,7 @@ export default function BookingsPage() {
     });
 
     setSlotLoading(true);
+    setSlotError(null);
 
     apiFetch(`/bookings/availability?${params.toString()}`, {
       signal: controller.signal,
@@ -267,6 +270,11 @@ export default function BookingsPage() {
       .catch((caught: unknown) => {
         if ((caught as Error)?.name !== 'AbortError') {
           setSlots([]);
+          setSlotError(
+            caught instanceof Error
+              ? caught.message
+              : 'Unable to check availability.',
+          );
         }
       })
       .finally(() => {
@@ -560,7 +568,13 @@ export default function BookingsPage() {
       <div className="booking-layout">
         <div className="booking-main">
           {loading ? (
-            <div className="empty">Loading bookings…</div>
+            <LoadingState label="Loading bookings" variant="calendar" />
+          ) : loadError ? (
+            <ErrorState
+              title="We could not load bookings."
+              message={loadError}
+              onRetry={() => setReloadKey((current) => current + 1)}
+            />
           ) : view === 'week' ? (
             <div className="week-calendar">
               {keys.map((key) => {
@@ -755,6 +769,17 @@ export default function BookingsPage() {
                     <span className="meta-label">Available start times</span>
                     {slotLoading ? (
                       <span className="field-note">Checking availability…</span>
+                    ) : slotError ? (
+                      <span className="field-note field-note--error">
+                        {slotError}{' '}
+                        <button
+                          type="button"
+                          className="link-button"
+                          onClick={() => setReloadKey((current) => current + 1)}
+                        >
+                          Retry
+                        </button>
+                      </span>
                     ) : slots.length === 0 ? (
                       <span className="field-note">
                         No open slots for this day and meeting type.

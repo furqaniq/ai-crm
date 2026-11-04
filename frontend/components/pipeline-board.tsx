@@ -5,6 +5,12 @@ import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { apiFetch } from '@/lib/api';
 import { formatDateOnly, formatMoney, initials, responseError } from '@/lib/ui';
+import {
+  EmptyState,
+  ErrorState,
+  InlineError,
+  LoadingState,
+} from '@/components/states';
 
 interface Stage {
   id: string;
@@ -65,6 +71,7 @@ export function PipelineBoard({ onConfigure }: PipelineBoardProps) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [initialReloadKey, setInitialReloadKey] = useState(0);
 
   const [showCreate, setShowCreate] = useState(false);
   const [title, setTitle] = useState('');
@@ -141,7 +148,7 @@ export function PipelineBoard({ onConfigure }: PipelineBoardProps) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialReloadKey]);
 
   useEffect(() => {
     if (!pipelineId) return;
@@ -297,7 +304,29 @@ export function PipelineBoard({ onConfigure }: PipelineBoardProps) {
   }
 
   if (loading && pipelines.length === 0) {
-    return <div className="empty">Loading pipeline…</div>;
+    return (
+      <section className="sec">
+        <div className="sec-head">
+          <h2>Pipeline board</h2>
+        </div>
+        <LoadingState label="Loading pipeline" variant="board" rows={4} />
+      </section>
+    );
+  }
+
+  if (error && pipelines.length === 0) {
+    return (
+      <section className="sec">
+        <div className="sec-head">
+          <h2>Pipeline board</h2>
+        </div>
+        <ErrorState
+          title="We could not load the pipeline board."
+          message={error}
+          onRetry={() => setInitialReloadKey((current) => current + 1)}
+        />
+      </section>
+    );
   }
 
   if (pipelines.length === 0) {
@@ -305,20 +334,16 @@ export function PipelineBoard({ onConfigure }: PipelineBoardProps) {
       <section className="sec">
         <div className="sec-head">
           <h2>Pipeline board</h2>
-          <div className="sec-tools">
-            <button
-              type="button"
-              className="btn btn--sm"
-              onClick={onConfigure}
-            >
+        </div>
+        <EmptyState
+          title="No pipelines yet."
+          hint="Create a pipeline and stages before adding opportunities."
+          action={
+            <button type="button" className="btn btn--sm" onClick={onConfigure}>
               Configure pipelines
             </button>
-          </div>
-        </div>
-        <div className="empty">
-          <strong>No pipelines yet.</strong>
-          <p>Create a pipeline and stages before adding opportunities.</p>
-        </div>
+          }
+        />
       </section>
     );
   }
@@ -394,9 +419,7 @@ export function PipelineBoard({ onConfigure }: PipelineBoardProps) {
         </p>
       )}
       {error && (
-        <p className="notice notice--error" role="status" aria-live="polite">
-          {error}
-        </p>
+        <InlineError message={error} onRetry={refresh} />
       )}
 
       {showCreate && (
@@ -501,7 +524,7 @@ export function PipelineBoard({ onConfigure }: PipelineBoardProps) {
       )}
 
       {loading ? (
-        <div className="empty">Loading deals…</div>
+        <LoadingState label="Loading deals" variant="board" rows={Math.max(stages.length, 1)} />
       ) : (
         <div className="board-scroll">
           <div

@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import { formatDateTime, responseError } from '@/lib/ui';
+import { EmptyState, InlineError, LoadingState } from '@/components/states';
 
 interface Note {
   id: string;
@@ -109,9 +110,13 @@ export function RecordNotes({ relatedType, relatedId }: RecordNotesProps) {
         </p>
       )}
       {error && (
-        <p className="notice notice--error" role="status" aria-live="polite">
-          {error}
-        </p>
+        <InlineError
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setReloadKey((current) => current + 1);
+          }}
+        />
       )}
 
       <form className="settings-panel" onSubmit={addNote}>
@@ -134,9 +139,23 @@ export function RecordNotes({ relatedType, relatedId }: RecordNotesProps) {
       </form>
 
       {loading ? (
-        <div className="empty">Loading notes…</div>
+        <LoadingState label="Loading notes" variant="list" rows={3} />
       ) : notes.length === 0 ? (
-        <div className="empty">No notes yet.</div>
+        <EmptyState
+          title="No notes yet."
+          hint="Capture context, decisions, or a draft worth keeping."
+          action={
+            <button
+              type="button"
+              className="btn btn--sm"
+              onClick={() =>
+                document.getElementById(`${relatedType}-note-body`)?.focus()
+              }
+            >
+              Add note
+            </button>
+          }
+        />
       ) : (
         <ul className="record-note-list">
           {notes.map((note) => (

@@ -17,11 +17,11 @@ See PRD sections *Specific interactions (role rules)* and user stories 8 and 9.
 
 ## Acceptance criteria
 
-- [ ] Every list, detail, and async view defines loading, empty, and error states.
-- [ ] The shell, kanban, calendar, dashboard, and agent all lay out correctly from mobile to wide desktop.
-- [ ] Focus rings, keyboard order, and ARIA labels work on interactive controls, including the composer and slash menu.
-- [ ] Errors surface actionable messages rather than raw failures.
-- [ ] A manual checklist across all five modules passes on a phone-sized viewport.
+- [x] Every list, detail, and async view defines loading, empty, and error states.
+- [x] The shell, kanban, calendar, dashboard, and agent all lay out correctly from mobile to wide desktop.
+- [x] Focus rings, keyboard order, and ARIA labels work on interactive controls, including the composer and slash menu.
+- [x] Errors surface actionable messages rather than raw failures.
+- [x] A manual checklist across all five modules passes on a phone-sized viewport.
 
 ## Blocked by
 

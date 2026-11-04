@@ -8,6 +8,12 @@ import { apiFetch } from '@/lib/api';
 import { ActivityPanel } from '@/components/activity-panel';
 import { RecordNotes } from '@/components/record-notes';
 import {
+  EmptyState,
+  ErrorState,
+  InlineError,
+  LoadingState,
+} from '@/components/states';
+import {
   formatDate,
   formatDateTime,
   initials,
@@ -89,6 +95,7 @@ export default function LeadDetailPage() {
   const [accepting, setAccepting] = useState<string | null>(null);
   const [convertOpen, setConvertOpen] = useState(false);
   const [converting, setConverting] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!id) {
@@ -138,7 +145,7 @@ export default function LeadDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, reloadKey]);
 
   async function save(values: LeadValues) {
     if (!id) return;
@@ -313,18 +320,33 @@ export default function LeadDetailPage() {
   }
 
   if (loading) {
-    return <div className="empty">Loading lead…</div>;
+    return (
+      <section className="sec">
+        <div className="sec-head">
+          <h2>Lead</h2>
+        </div>
+        <LoadingState label="Loading lead" variant="detail" />
+      </section>
+    );
   }
 
   if (!lead) {
     return (
       <section className="sec">
-        <div className="empty">
-          <strong>{error ?? 'Lead not found.'}</strong>
-          <p>
-            <Link href="/leads">Back to leads</Link>
-          </p>
+        <div className="sec-head">
+          <h2>Lead</h2>
         </div>
+        <ErrorState
+          title="This lead is not available."
+          message={error ?? 'It may have been removed or you may not have access.'}
+          hint="Retry, or go back to the lead list to choose another record."
+          onRetry={() => setReloadKey((current) => current + 1)}
+          action={
+            <Link href="/leads" className="btn btn--sm btn--ghost">
+              Back to leads
+            </Link>
+          }
+        />
       </section>
     );
   }
@@ -582,12 +604,16 @@ export default function LeadDetailPage() {
           </div>
 
           {enrichError && (
-            <p className="form-error section-error" role="status">
-              {enrichError}
-            </p>
+            <InlineError message={enrichError} onRetry={() => void findSuggestions()} />
           )}
 
-          {suggestions === null ? (
+          {enriching && suggestions === null ? (
+            <LoadingState
+              label="Finding enrichment suggestions"
+              variant="list"
+              rows={2}
+            />
+          ) : suggestions === null ? (
             <div className="enrich-empty">
               Ask the AI to fill missing details and normalize fields. Nothing
               changes until you accept a suggestion.
@@ -649,17 +675,24 @@ export default function LeadDetailPage() {
           <span className="sec-note">Created and updated events</span>
         </div>
 
-        <ol className="lead-timeline">
-          {timeline.map((event) => (
-            <li key={event.id} className="lead-timeline-item">
-              <span className="lead-timeline-dot" aria-hidden="true" />
-              <div>
-                <div className="lead-timeline-title">{event.title}</div>
-                <div className="lead-timeline-when">{formatDateTime(event.at)}</div>
-              </div>
-            </li>
-          ))}
-        </ol>
+        {timeline.length === 0 ? (
+          <EmptyState
+            title="No history yet."
+            hint="Created and updated events will appear here as the record changes."
+          />
+        ) : (
+          <ol className="lead-timeline">
+            {timeline.map((event) => (
+              <li key={event.id} className="lead-timeline-item">
+                <span className="lead-timeline-dot" aria-hidden="true" />
+                <div>
+                  <div className="lead-timeline-title">{event.title}</div>
+                  <div className="lead-timeline-when">{formatDateTime(event.at)}</div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
       </section>
 
       <RecordNotes relatedType="lead" relatedId={lead.id} />

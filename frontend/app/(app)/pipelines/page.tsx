@@ -5,6 +5,7 @@ import { useAuth } from '@/lib/auth';
 import { apiFetch } from '@/lib/api';
 import { responseError } from '@/lib/ui';
 import { PipelineBoard } from '@/components/pipeline-board';
+import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 
 interface Stage {
   id: string;
@@ -38,6 +39,8 @@ function PipelineConfiguration({ onShowBoard }: { onShowBoard: () => void }) {
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadReloadKey, setLoadReloadKey] = useState(0);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -67,13 +70,13 @@ function PipelineConfiguration({ onShowBoard }: { onShowBoard: () => void }) {
             ? current
             : (items[0]?.id ?? null),
         );
+        setLoadError(null);
       })
       .catch((caught: unknown) => {
         if (!cancelled) {
-          setNotice({
-            kind: 'error',
-            text: caught instanceof Error ? caught.message : 'Unable to load pipelines',
-          });
+          setLoadError(
+            caught instanceof Error ? caught.message : 'Unable to load pipelines',
+          );
         }
       })
       .finally(() => {
@@ -83,7 +86,7 @@ function PipelineConfiguration({ onShowBoard }: { onShowBoard: () => void }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadReloadKey]);
 
   async function refresh(nextId?: string) {
     const response = await apiFetch('/pipelines?limit=100');
@@ -296,12 +299,33 @@ function PipelineConfiguration({ onShowBoard }: { onShowBoard: () => void }) {
       )}
 
       {loading ? (
-        <div className="empty">Loading pipelines…</div>
+        <LoadingState label="Loading pipelines" variant="list" rows={3} />
+      ) : loadError ? (
+        <ErrorState
+          title="We could not load pipelines."
+          message={loadError}
+          onRetry={() => setLoadReloadKey((current) => current + 1)}
+        />
       ) : pipelines.length === 0 ? (
-        <div className="empty">
-          <strong>No pipelines yet.</strong>
-          <p>Create a pipeline to define the stages deals move through.</p>
-        </div>
+        <EmptyState
+          title="No pipelines yet."
+          hint="Create a pipeline to define the stages deals move through."
+          action={
+            canCreate ? (
+              <button
+                type="button"
+                className="btn btn--sm"
+                onClick={() => setShowCreate(true)}
+              >
+                New pipeline
+              </button>
+            ) : (
+              <button type="button" className="btn btn--sm btn--ghost" onClick={onShowBoard}>
+                Back to board
+              </button>
+            )
+          }
+        />
       ) : (
         <div className="pipeline-layout">
           <aside className="pipeline-list-wrap" aria-label="Pipelines">

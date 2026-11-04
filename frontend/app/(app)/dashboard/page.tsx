@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
+import { ErrorState, InlineError, LoadingState } from '@/components/states';
 import { ActivityRecurrence, recurrenceLabel } from '@/lib/recurrence';
 import {
   formatMoney,
@@ -187,10 +188,13 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {error && (
-        <p className="form-error dash-error" role="alert">
-          {error}
-        </p>
+      {error && summary && (
+        <div className="dash-error-wrap">
+          <InlineError
+            message={error}
+            onRetry={() => setReloadKey((current) => current + 1)}
+          />
+        </div>
       )}
 
       {summary ? (
@@ -427,12 +431,17 @@ export default function DashboardPage() {
             )}
           </section>
         </>
+      ) : error ? (
+        <ErrorState
+          title="We could not load the dashboard."
+          message={error}
+          onRetry={() => setReloadKey((current) => current + 1)}
+        />
       ) : (
-        !error && (
-          <div className="dash-loading" aria-live="polite">
-            Loading dashboard…
-          </div>
-        )
+        <LoadingState
+          label="Loading dashboard"
+          variant="dashboard"
+        />
       )}
     </section>
   );

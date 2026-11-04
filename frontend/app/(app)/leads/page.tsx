@@ -11,6 +11,7 @@ import {
   SOURCE_LABELS,
 } from '@/lib/ui';
 import { OwnerOption } from '@/components/lead-form';
+import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 
 interface LeadRow {
   id: string;
@@ -45,6 +46,7 @@ export default function LeadsPage() {
   const [tags, setTags] = useState('');
   const [sort, setSort] = useState('created_at:desc');
   const [offset, setOffset] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -101,7 +103,7 @@ export default function LeadsPage() {
       .finally(() => setLoading(false));
 
     return () => controller.abort();
-  }, [search, status, source, owner, tags, sort, offset]);
+  }, [search, status, source, owner, tags, sort, offset, reloadKey]);
 
   function applySearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -110,6 +112,19 @@ export default function LeadsPage() {
   }
 
   const canFilterOwner = user?.role !== 'rep';
+  const hasFilters = Boolean(
+    search || status || source || owner || tags,
+  );
+
+  function clearFilters() {
+    setSearchInput('');
+    setSearch('');
+    setStatus('');
+    setSource('');
+    setOwner('');
+    setTags('');
+    setOffset(0);
+  }
   const start = total === 0 ? 0 : offset + 1;
   const end = Math.min(offset + LIMIT, total);
 
@@ -227,15 +242,36 @@ export default function LeadsPage() {
         </button>
       </form>
 
-      {error && <p className="form-error section-error">{error}</p>}
+      {error && !loading && (
+        <ErrorState
+          title="We could not load leads."
+          message={error}
+          onRetry={() => setReloadKey((current) => current + 1)}
+        />
+      )}
 
       {loading ? (
-        <div className="empty">Loading leads…</div>
-      ) : leads.length === 0 ? (
-        <div className="empty">
-          <strong>No leads found.</strong>
-          <p>Adjust the filters or create the first lead.</p>
-        </div>
+        <LoadingState label="Loading leads" variant="table" rows={6} />
+      ) : error ? null : leads.length === 0 ? (
+        <EmptyState
+          title={hasFilters ? 'No leads match those filters.' : 'No leads yet.'}
+          hint={
+            hasFilters
+              ? 'Clear the filters or search a different name, company, or tag.'
+              : 'Add the first lead to start scoring and follow-up.'
+          }
+          action={
+            hasFilters ? (
+              <button type="button" className="btn btn--sm btn--ghost" onClick={clearFilters}>
+                Clear filters
+              </button>
+            ) : (
+              <Link href="/leads/new" className="btn btn--sm">
+                Add lead
+              </Link>
+            )
+          }
+        />
       ) : (
         <div className="table-scroll">
           <table className="lead-table">
@@ -295,29 +331,31 @@ export default function LeadsPage() {
         </div>
       )}
 
-      <div className="pagination">
-        <span>
-          {start}–{end} of {total}
-        </span>
-        <div className="pagination-actions">
-          <button
-            type="button"
-            className="btn btn--sm btn--ghost"
-            disabled={offset === 0}
-            onClick={() => setOffset(Math.max(0, offset - LIMIT))}
-          >
-            Previous
-          </button>
-          <button
-            type="button"
-            className="btn btn--sm btn--ghost"
-            disabled={end >= total}
-            onClick={() => setOffset(offset + LIMIT)}
-          >
-            Next
-          </button>
+      {!loading && !error && leads.length > 0 && (
+        <div className="pagination">
+          <span>
+            {start}–{end} of {total}
+          </span>
+          <div className="pagination-actions">
+            <button
+              type="button"
+              className="btn btn--sm btn--ghost"
+              disabled={offset === 0}
+              onClick={() => setOffset(Math.max(0, offset - LIMIT))}
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              className="btn btn--sm btn--ghost"
+              disabled={end >= total}
+              onClick={() => setOffset(offset + LIMIT)}
+            >
+              Next
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }
