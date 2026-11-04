@@ -14,6 +14,7 @@ import { Request } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
 import { AuthUser } from '../auth/auth.service';
 import { Actor, Role } from '../policy/policy';
+import { AvailabilityService } from './availability.service';
 import { BookingsService } from './bookings.service';
 
 type AuthedRequest = Request & { user: AuthUser };
@@ -21,7 +22,10 @@ type AuthedRequest = Request & { user: AuthUser };
 @Controller('bookings')
 @UseGuards(AuthGuard)
 export class BookingsController {
-  constructor(private readonly bookings: BookingsService) {}
+  constructor(
+    private readonly bookings: BookingsService,
+    private readonly availability: AvailabilityService,
+  ) {}
 
   @Get('types')
   types() {
@@ -31,6 +35,14 @@ export class BookingsController {
   @Get('reminders')
   reminders(@Req() request: AuthedRequest) {
     return this.bookings.reminders(actor(request));
+  }
+
+  @Get('availability')
+  slots(
+    @Req() request: AuthedRequest,
+    @Query() query: Record<string, unknown>,
+  ) {
+    return this.availability.slots(actor(request), query ?? {});
   }
 
   @Get()

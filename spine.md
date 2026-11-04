@@ -28,7 +28,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 010 | Lead → opportunity conversion | AFK | 004, 009 | `done` | `feat(010)` |
 | 011 | Activities | AFK | 004, 009 | `done` | `feat(011)` |
 | 012 | Bookings calendar + reminders | AFK | 002 | `done` | `feat(012)` |
-| 013 | Availability engine | AFK | 012 | `todo` | — |
+| 013 | Availability engine | AFK | 012 | `done` | `feat(013)` |
 | 014 | Public booking link | AFK | 012, 013 | `todo` | — |
 | 015 | Dashboard | AFK | 009, 011, 012 | `todo` | — |
 | 016 | AI insights | AFK | 009, 011 | `todo` | — |
@@ -113,6 +113,11 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 012 | Date-range/owner/status lists scope reps to themselves and let managers query another owner | green |
 | 2026-11-04 | 012 | Reminders return scheduled bookings in the next 24 hours with 1h/24h lead-time labels | green |
 | 2026-11-04 | 012 | UI smoke: create, reschedule, switch week/day views, show reminders, and complete a booking | green |
+| 2026-11-04 | 013 | Pure engine generates 15-minute slots inside working hours, clips to the requested range, and skips non-working days/past slots | green |
+| 2026-11-04 | 013 | Conflict tests cover adjacent, overlapping, and fully contained bookings with half-open boundaries | green |
+| 2026-11-04 | 013 | Availability API removes booked slots and restores cancelled ones; booked days are revalidated on create/update | green |
+| 2026-11-04 | 013 | Concurrent creation of the same slot yields one success and one `409 booking_conflict` | green |
+| 2026-11-04 | 013 | UI smoke: slot chips from availability, booked slots removed, and a duplicate submit shows the conflict | green |
 
 ## Completion log
 
@@ -132,6 +137,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 010 | Lead conversion: atomic convert action, linked opportunity in the default pipeline, owner/history carry-over, converted leads excluded from active lists, conversion UI and deal handoff | `feat(010)` |
 | 2026-11-04 | 011 | Activities: CRUD + completion API for leads and opportunities, due-date filters, parent-record permissions, lead/opportunity activity timelines with add/filter/complete UI | `feat(011)` |
 | 2026-11-04 | 012 | Bookings: calendar API + status lifecycle, meeting-type durations, lead/opportunity links, owner/date scoping, 24h/1h reminders, week/day calendar UI with create/edit/reschedule/complete/cancel/no-show | `feat(012)` |
+| 2026-11-04 | 013 | Availability: pure slot engine + conflict detection, availability endpoint, transactional revalidation with per-owner advisory locks, slot chips in the booking UI | `feat(013)` |
 
 ## Notes
 
@@ -191,3 +197,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 012 UI is a week agenda calendar and a day timeline, switched with a view control; bookings are rendered in the org timezone from settings. The side panel creates/edits bookings, links a lead and/or opportunity, and completes, cancels, or marks no-show.
 - 012 frontend time helpers convert wall-clock org-local date/time to UTC (`wallTimeToUtc`) and back for display, so bookings stay stored UTC while rendered in the org timezone.
 - 012 test fixtures create unique rep/manager users because bookings have no archive/delete; this keeps repeated integration runs isolated. The RBAC users-list test now requests `limit=100` because accumulated test users exceed the first page.
+- 013 adds the pure `backend/src/availability/availability.ts` module: `computeAvailability({ rangeStart, rangeEnd, durationMinutes, workingHours, timezone, bookings, now?, intervalMinutes? })` returns UTC slots at 15-minute starts, and `hasConflict(start, end, bookings)` uses half-open intervals. Only `scheduled` bookings block; cancelled/completed/no-show are ignored.
+- 013 `GET /bookings/availability?meeting_type=…&from=YYYY-MM-DD&to=YYYY-MM-DD[&owner=me|<id>]` returns `{ timezone, meeting_type, duration, slots: [{ start_at, end_at }] }`. Reps are always scoped to themselves; managers/admins can query another active owner. Working hours and timezone come from org settings.
+- 013 booking create/update re-check conflicts inside a transaction, serialize per owner with `pg_advisory_xact_lock(hashtextextended(owner_id, 0))`, exclude the edited row, and return `409 booking_conflict` when the slot was taken after the client check. No schema change.
+- 013 the internal booking UI shows availability slot chips for the chosen meeting type/date; choosing a chip sets the start time, booked slots disappear, and a conflicting manual submit surfaces the server message. Internal bookings are still not hard-restricted to working hours; the engine governs the offered slots.

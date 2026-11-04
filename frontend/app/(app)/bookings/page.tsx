@@ -74,6 +74,11 @@ interface OpportunityOption {
   title: string;
 }
 
+interface AvailabilitySlot {
+  start_at: string;
+  end_at: string;
+}
+
 interface Notice {
   kind: 'ok' | 'error';
   text: string;
@@ -107,6 +112,8 @@ export default function BookingsPage() {
   const [leadId, setLeadId] = useState('');
   const [opportunityId, setOpportunityId] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  const [slots, setSlots] = useState<AvailabilitySlot[]>([]);
+  const [slotLoading, setSlotLoading] = useState(false);
 
   const weekStart = startOfWeekDateKey(cursor);
   const keys = useMemo(
@@ -208,6 +215,49 @@ export default function BookingsPage() {
 
     return () => controller.abort();
   }, [keys, timezone, reloadKey]);
+
+  const formEditable = !selected || selected.status === 'scheduled';
+
+  useEffect(() => {
+    if (!formOpen || !date || !formEditable) {
+      setSlots([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    const params = new URLSearchParams({
+      meeting_type: meetingType,
+      from: date,
+      to: date,
+    });
+
+    setSlotLoading(true);
+
+    apiFetch(`/bookings/availability?${params.toString()}`, {
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(await responseError(response));
+        }
+        return response.json();
+      })
+      .then((data) => {
+        setSlots(data.slots as AvailabilitySlot[]);
+      })
+      .catch((caught: unknown) => {
+        if ((caught as Error)?.name !== 'AbortError') {
+          setSlots([]);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setSlotLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [formOpen, date, meetingType, formEditable, reloadKey]);
 
   const bookingsByDay = useMemo(() => {
     const groups = new Map<string, Booking[]>();
@@ -664,6 +714,36 @@ export default function BookingsPage() {
                         required
                       />
                     </div>
+                  </div>
+
+                  <div className="field">
+                    <span className="meta-label">Available start times</span>
+                    {slotLoading ? (
+                      <span className="field-note">Checking availability…</span>
+                    ) : slots.length === 0 ? (
+                      <span className="field-note">
+                        No open slots for this day and meeting type.
+                      </span>
+                    ) : (
+                      <div className="slot-grid" role="group" aria-label="Available start times">
+                        {slots.map((slot) => {
+                          const value = zonedTimeInput(slot.start_at, timezone);
+                          return (
+                            <button
+                              key={slot.start_at}
+                              type="button"
+                              className={`slot-chip${time === value ? ' slot-chip--active' : ''}`}
+                              onClick={() => setTime(value)}
+                            >
+                              {value}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <span className="field-note">
+                      From working hours and existing bookings.
+                    </span>
                   </div>
 
                   <div className="field">

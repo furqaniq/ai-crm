@@ -231,25 +231,48 @@ export class BookingsService {
       throw validation(fields);
     }
 
-    const result = await this.db.query<{ id: string }>(
-      `INSERT INTO bookings (
-         owner_id, meeting_type, duration, start_at, end_at,
-         lead_id, opportunity_id
-       )
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING id`,
-      [
-        actor.id,
-        meetingType,
-        duration,
-        startAt,
-        endAt,
-        leadId,
-        opportunityId,
-      ],
-    );
+    const bookingId = await this.db.transaction(async (client) => {
+      await client.query(
+        'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+        [actor.id],
+      );
 
-    return this.detail(actor, result.rows[0].id);
+      const conflict = await client.query(
+        `SELECT 1 FROM bookings
+         WHERE owner_id = $1
+           AND status = 'scheduled'
+           AND end_at > $2
+           AND start_at < $3
+         LIMIT 1`,
+        [actor.id, startAt, endAt],
+      );
+
+      if (conflict.rowCount) {
+        throw bookingConflict();
+      }
+
+      const result = await client.query<{ id: string }>(
+        `INSERT INTO bookings (
+           owner_id, meeting_type, duration, start_at, end_at,
+           lead_id, opportunity_id
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         RETURNING id`,
+        [
+          actor.id,
+          meetingType,
+          duration,
+          startAt,
+          endAt,
+          leadId,
+          opportunityId,
+        ],
+      );
+
+      return result.rows[0].id;
+    });
+
+    return this.detail(actor, bookingId);
   }
 
   async update(actor: Actor, id: string, body: Record<string, unknown>) {
@@ -321,21 +344,52 @@ export class BookingsService {
       return this.detail(actor, id);
     }
 
-    await this.db.query(
-      `UPDATE bookings
-       SET meeting_type = $2, duration = $3, start_at = $4, end_at = $5,
-           lead_id = $6, opportunity_id = $7, updated_at = now()
-       WHERE id = $1`,
-      [
-        id,
-        meetingType,
-        duration,
-        startAt,
-        endAt,
-        leadId,
-        opportunityId,
-      ],
-    );
+    await this.db.transaction(async (client) => {
+      await client.query(
+        'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+        [row.owner_id],
+      );
+
+      const current = await client.query<{ status: string }>(
+        'SELECT status FROM bookings WHERE id = $1 FOR UPDATE',
+        [id],
+      );
+
+      if (!current.rows[0] || current.rows[0].status !== 'scheduled') {
+        throw invalidStatus('Only scheduled bookings can be edited');
+      }
+
+      const conflict = await client.query(
+        `SELECT 1 FROM bookings
+         WHERE owner_id = $1
+           AND status = 'scheduled'
+           AND end_at > $2
+           AND start_at < $3
+           AND id <> $4
+         LIMIT 1`,
+        [row.owner_id, startAt, endAt, id],
+      );
+
+      if (conflict.rowCount) {
+        throw bookingConflict();
+      }
+
+      await client.query(
+        `UPDATE bookings
+         SET meeting_type = $2, duration = $3, start_at = $4, end_at = $5,
+             lead_id = $6, opportunity_id = $7, updated_at = now()
+         WHERE id = $1`,
+        [
+          id,
+          meetingType,
+          duration,
+          startAt,
+          endAt,
+          leadId,
+          opportunityId,
+        ],
+      );
+    });
 
     return this.detail(actor, id);
   }
@@ -571,6 +625,14 @@ function validation(fields: ErrorFields): ApiError {
 
 function invalidStatus(message: string): ApiError {
   return new ApiError(409, 'invalid_status', message);
+}
+
+function bookingConflict(): ApiError {
+  return new ApiError(
+    409,
+    'booking_conflict',
+    'This time is no longer available',
+  );
 }
 
 function notFound(): ApiError {
