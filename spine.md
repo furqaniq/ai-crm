@@ -16,7 +16,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 
 | # | Issue | Type | Blocked by | Status | Commit |
 |---|-------|------|-----------|--------|--------|
-| 001 | Bootable stack | AFK | — | `todo` | — |
+| 001 | Bootable stack | AFK | — | `done` | `feat(001)` |
 | 002 | Auth + shell | AFK | 001 | `todo` | — |
 | 003 | RBAC + users + settings | AFK | 002 | `todo` | — |
 | 004 | Leads CRUD | AFK | 003 | `todo` | — |
@@ -48,7 +48,11 @@ One line per red→green cycle: `issue · behavior · result`.
 
 | Date | Issue | Behavior | Result |
 |------|-------|----------|--------|
-| — | — | — | — |
+| 2026-11-04 | 001 | `GET /health` reports `db: up` against live Postgres | green |
+| 2026-11-04 | 001 | `/health` reports LLM `configured` / `unconfigured` from env | green |
+| 2026-11-04 | 001 | Migrations create `users` and run twice as a no-op | green |
+| 2026-11-04 | 001 | Seed creates three demo accounts idempotently with `Demo@1234` | green |
+| 2026-11-04 | 001 | Compose smoke: backend `200`, frontend `200`, seed rows in DB | green |
 
 ## Completion log
 
@@ -56,7 +60,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 
 | Date | Issue | Summary | Commit / push |
 |------|-------|---------|---------------|
-| — | — | — | — |
+| 2026-11-04 | 001 | Bootable stack: compose (frontend, backend, Postgres 16), startup migrations + idempotent seed, `/health`, README, `.env.example` | `feat(001)` |
 
 ## Notes
 
@@ -64,3 +68,4 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - Never refactor while red; get to green first.
 - If an issue reveals a missing design decision, record it here before changing behavior.
 - After each completed issue: mark it `done`, add a TDD cycle line and a completion-log entry here, then commit and push with `git add -A && git commit -m "feat(<issue>): <summary>" && git push origin main`.
+- 001 uses `@node-rs/argon2` (prebuilt bindings) instead of `argon2` so Node 20 container images build without native toolchains.

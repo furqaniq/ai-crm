@@ -7,5 +7,6 @@ coverage/
 !.env.example
 .playwright-cli/
 *.log
+*.tsbuildinfo
 .DS_Store
 tmp/
