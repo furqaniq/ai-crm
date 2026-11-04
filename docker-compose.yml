@@ -36,9 +36,13 @@ services:
         condition: service_healthy
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: /api
+        API_PROXY_TARGET: http://backend:3001
     environment:
-      INTERNAL_API_URL: http://backend:3001
+      API_PROXY_TARGET: http://backend:3001
     ports:
       - "${FRONTEND_PORT:-3000}:3000"
     depends_on:

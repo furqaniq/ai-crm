@@ -17,7 +17,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | # | Issue | Type | Blocked by | Status | Commit |
 |---|-------|------|-----------|--------|--------|
 | 001 | Bootable stack | AFK | — | `done` | `feat(001)` |
-| 002 | Auth + shell | AFK | 001 | `todo` | — |
+| 002 | Auth + shell | AFK | 001 | `done` | `feat(002)` |
 | 003 | RBAC + users + settings | AFK | 002 | `todo` | — |
 | 004 | Leads CRUD | AFK | 003 | `todo` | — |
 | 005 | Lead capture + duplicates | AFK | 004 | `todo` | — |
@@ -53,6 +53,13 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 001 | Migrations create `users` and run twice as a no-op | green |
 | 2026-11-04 | 001 | Seed creates three demo accounts idempotently with `Demo@1234` | green |
 | 2026-11-04 | 001 | Compose smoke: backend `200`, frontend `200`, seed rows in DB | green |
+| 2026-11-04 | 002 | Seeded account login issues JWT and refresh cookie | green |
+| 2026-11-04 | 002 | Bad credentials return generic `401 invalid_credentials` | green |
+| 2026-11-04 | 002 | `/auth/me` returns user; no token returns `401 unauthenticated` | green |
+| 2026-11-04 | 002 | Refresh rotates the token and issues a new access token | green |
+| 2026-11-04 | 002 | Logout clears the refresh cookie | green |
+| 2026-11-04 | 002 | Login rate limit blocks the 6th attempt in a minute | green |
+| 2026-11-04 | 002 | UI smoke: redirect, login, reload persistence, active nav, logout | green |
 
 ## Completion log
 
@@ -61,6 +68,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | Date | Issue | Summary | Commit / push |
 |------|-------|---------|---------------|
 | 2026-11-04 | 001 | Bootable stack: compose (frontend, backend, Postgres 16), startup migrations + idempotent seed, `/health`, README, `.env.example` | `feat(001)` |
+| 2026-11-04 | 002 | Auth + shell: login/refresh/me/logout, Argon2id, rate limit, protected shell with five module placeholders | `feat(002)` |
 
 ## Notes
 
@@ -69,3 +77,5 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - If an issue reveals a missing design decision, record it here before changing behavior.
 - After each completed issue: mark it `done`, add a TDD cycle line and a completion-log entry here, then commit and push with `git add -A && git commit -m "feat(<issue>): <summary>" && git push origin main`.
 - 001 uses `@node-rs/argon2` (prebuilt bindings) instead of `argon2` so Node 20 container images build without native toolchains.
+- 002 auth: access JWT held in memory, refresh JWT in an httpOnly `SameSite=Lax` cookie; the frontend proxies `/api` to the backend via Next rewrites so the cookie is first-party.
+- 002 login is rate limited to 5 attempts/min per email + IP (in-memory).
