@@ -3,6 +3,7 @@ import { APP_FILTER } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
 import { ActivitiesModule } from './activities/activities.module';
 import { AuthModule } from './auth/auth.module';
+import { BookingsModule } from './bookings/bookings.module';
 import { ErrorEnvelopeFilter } from './common/error-envelope.filter';
 import { DatabaseModule } from './database/database.module';
 import { HealthController } from './health/health.controller';
@@ -21,6 +22,7 @@ import { UsersModule } from './users/users.module';
     LeadsModule,
     PipelinesModule,
     ActivitiesModule,
+    BookingsModule,
     OpportunitiesModule,
   ],
   controllers: [HealthController],

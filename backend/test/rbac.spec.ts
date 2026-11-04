@@ -67,11 +67,11 @@ describe('rbac, users, and settings', () => {
     expect(created.body.user.password_hash).toBeUndefined();
 
     const list = await request(app.getHttpServer())
-      .get('/users')
+      .get('/users?limit=100')
       .set('Authorization', `Bearer ${adminToken}`);
 
     expect(list.status).toBe(200);
-    expect(list.body).toMatchObject({ limit: 25, offset: 0 });
+    expect(list.body).toMatchObject({ limit: 100, offset: 0 });
     expect(list.body.total).toBeGreaterThanOrEqual(4);
     expect(
       list.body.items.some(
@@ -126,7 +126,7 @@ describe('rbac, users, and settings', () => {
 
   it('refuses user and settings administration for non-admins', async () => {
     const managerList = await request(app.getHttpServer())
-      .get('/users')
+      .get('/users?limit=100')
       .set('Authorization', `Bearer ${managerToken}`);
 
     expect(managerList.status).toBe(403);
@@ -145,7 +145,7 @@ describe('rbac, users, and settings', () => {
     expect(managerCreate.status).toBe(403);
 
     const repList = await request(app.getHttpServer())
-      .get('/users')
+      .get('/users?limit=100')
       .set('Authorization', `Bearer ${repToken}`);
 
     expect(repList.status).toBe(403);

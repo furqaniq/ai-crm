@@ -27,7 +27,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 009 | Opportunities kanban | AFK | 008 | `done` | `feat(009)` |
 | 010 | Lead → opportunity conversion | AFK | 004, 009 | `done` | `feat(010)` |
 | 011 | Activities | AFK | 004, 009 | `done` | `feat(011)` |
-| 012 | Bookings calendar + reminders | AFK | 002 | `todo` | — |
+| 012 | Bookings calendar + reminders | AFK | 002 | `done` | `feat(012)` |
 | 013 | Availability engine | AFK | 012 | `todo` | — |
 | 014 | Public booking link | AFK | 012, 013 | `todo` | — |
 | 015 | Dashboard | AFK | 009, 011, 012 | `todo` | — |
@@ -108,6 +108,11 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 011 | Upcoming, overdue, completed, open, and all filters return the right work; updates keep the parent fixed | green |
 | 2026-11-04 | 011 | Completion is idempotent and works for both parent types; completed work leaves upcoming/overdue filters | green |
 | 2026-11-04 | 011 | UI smoke: add, filter, and complete activities on a lead and an opportunity | green |
+| 2026-11-04 | 012 | Creates bookings with meeting-type durations, linked leads/opportunities, owner scoping, and computed end times | green |
+| 2026-11-04 | 012 | Reschedules and edits scheduled bookings; completed, cancelled, and no-show states are terminal | green |
+| 2026-11-04 | 012 | Date-range/owner/status lists scope reps to themselves and let managers query another owner | green |
+| 2026-11-04 | 012 | Reminders return scheduled bookings in the next 24 hours with 1h/24h lead-time labels | green |
+| 2026-11-04 | 012 | UI smoke: create, reschedule, switch week/day views, show reminders, and complete a booking | green |
 
 ## Completion log
 
@@ -126,6 +131,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 009 | Opportunities: CRUD with role scoping, stage moves with probability override rules, win/loss with reasons, kanban board with drag and drop and stage totals, deal detail/outcome UI, generic seeded deals | `feat(009)` |
 | 2026-11-04 | 010 | Lead conversion: atomic convert action, linked opportunity in the default pipeline, owner/history carry-over, converted leads excluded from active lists, conversion UI and deal handoff | `feat(010)` |
 | 2026-11-04 | 011 | Activities: CRUD + completion API for leads and opportunities, due-date filters, parent-record permissions, lead/opportunity activity timelines with add/filter/complete UI | `feat(011)` |
+| 2026-11-04 | 012 | Bookings: calendar API + status lifecycle, meeting-type durations, lead/opportunity links, owner/date scoping, 24h/1h reminders, week/day calendar UI with create/edit/reschedule/complete/cancel/no-show | `feat(012)` |
 
 ## Notes
 
@@ -178,3 +184,10 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 011 permissions follow the parent record: listing, creating, updating, and completing all require read access to the lead/opportunity, so reps cannot touch another owner’s activity even if they know its id. Activity `owner_id` defaults to the parent record’s owner (falling back to the actor).
 - 011 activity edits cannot move the parent or set `completed_at`; completion is idempotent (`COALESCE`), and there is no reopen action. Due time is optional and accepts any parseable date/time; notes are capped at 2,000 characters.
 - 011 UI is a shared `ActivityPanel` on lead and opportunity detail: type/subject/due/notes form, all/upcoming/overdue/completed filter, overdue flag, owner, and mark-complete. The lead’s derived timeline is relabeled “Record history”.
+- 012 adds migration `009_bookings.sql`: `bookings` with owner, fixed `meeting_type`/`duration` pairs (`discovery` 30, `demo` 45, `follow_up` 15), UTC `start_at`/`end_at`, `booking_status` (`scheduled | completed | cancelled | no_show`), `source` (`internal | public`), optional lead/opportunity links, and public prospect fields for `014`.
+- 012 API: `GET /bookings/types`, `GET /bookings/reminders`, `GET /bookings` (`from`/`to` overlap, `status`, `owner=me|<id>`, standard pagination), `POST /bookings`, `GET /bookings/:id`, `PATCH /bookings/:id`, and `POST /bookings/:id/complete|cancel|no-show`. Reps are always scoped to themselves; managers/admins can query another owner.
+- 012 end times are derived from the meeting type; clients cannot set `end_at`, `duration`, `status`, or `source`. Only scheduled bookings can be edited or transitioned, then completed/cancelled/no-show are terminal (`409 invalid_status`). Conflict detection and availability are deliberately left to `013`; public source/booking is `014`.
+- 012 reminders are in-app only: scheduled bookings starting within 24 hours, labelled `1h` when within an hour and `24h` otherwise. No SMTP.
+- 012 UI is a week agenda calendar and a day timeline, switched with a view control; bookings are rendered in the org timezone from settings. The side panel creates/edits bookings, links a lead and/or opportunity, and completes, cancels, or marks no-show.
+- 012 frontend time helpers convert wall-clock org-local date/time to UTC (`wallTimeToUtc`) and back for display, so bookings stay stored UTC while rendered in the org timezone.
+- 012 test fixtures create unique rep/manager users because bookings have no archive/delete; this keeps repeated integration runs isolated. The RBAC users-list test now requests `limit=100` because accumulated test users exceed the first page.
