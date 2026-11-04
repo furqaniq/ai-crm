@@ -35,7 +35,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 017 | AI Agent core | AFK | 004, 009 | `done` | `feat(017)` |
 | 018 | Agent capabilities | AFK | 017 | `done` | `feat(018)` |
 | 019 | Agent writes + confirmation | AFK | 017, 009 | `done` | `feat(019)` |
-| 020 | Composer slash commands | AFK | 017, 018, 019 | `todo` | — |
+| 020 | Composer slash commands | AFK | 017, 018, 019 | `done` | `feat(020)` |
 | 021 | `/cron` recurring activity | AFK | 011, 020 | `todo` | — |
 | 022 | `/model` admin preference | AFK | 003, 017, 020 | `todo` | — |
 | 023 | Polish states + responsive | AFK | 009, 012, 017 | `todo` | — |
@@ -154,6 +154,12 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 019 | Create lead, create activity, create booking, and move-stage proposals apply only on confirmation; duplicate/conflict failures leave the proposal pending | green |
 | 2026-11-04 | 019 | Proposals are private to the requesting actor | green |
 | 2026-11-04 | 019 | UI smoke: readable before → after diff, Apply/Dismiss, applied/dismissed states, record link, and pending status | green |
+| 2026-11-04 | 020 | `/ai/commands` returns role-filtered command metadata (`name`, `description`, `template`, `args`, `roles`, `kind`, suggestions) to admins, managers, and reps | green |
+| 2026-11-04 | 020 | Slash commands render into agent prompts while preserving the raw command for audit; `/find` streams and logs `slash:find` | green |
+| 2026-11-04 | 020 | `/move` and `/new-lead` route through proposal confirmation and log `slash:move` / `slash:new-lead` with no mutation before confirm | green |
+| 2026-11-04 | 020 | Unknown commands, missing arguments, and role-forbidden commands are rejected before streaming; `//` sends a literal slash message | green |
+| 2026-11-04 | 020 | Composer helpers cover prefix-first filtering, quoted arguments, move grammar, role availability, examples, and help text | green |
+| 2026-11-04 | 020 | UI smoke: menu opens/filters with ↑↓/Enter/Escape, `/help` and `/clear` work, unknown commands block, examples come from the registry, and mobile `/` opens the menu | green |
 
 ## Completion log
 
@@ -180,6 +186,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 017 | AI Agent core: streaming OpenAI-compatible client, SSE chat endpoint, read-only CRM tools with grounding, conversation history, interaction logging, prompt UI + read trace | `feat(017)` |
 | 2026-11-04 | 018 | Agent capabilities: summarize, draft follow-up, next best action, explain score; structured capability artifacts; save-as-note and confirmed scheduling actions; notes API + record notes UI | `feat(018)` |
 | 2026-11-04 | 019 | Agent writes: persisted proposals, six write tools, 15-minute/record-version guards, confirm/dismiss API with idempotency and audit logging, Waiting-on-you diff panel | `feat(019)` |
+| 2026-11-04 | 020 | Slash commands: role-filtered registry, command parsing/templates, read/write execution with `slash:<name>` audit tags, keyboard/ARIA menu, registry-fed suggestion chips, mobile `/` trigger | `feat(020)` |
 
 ## Notes
 
@@ -281,3 +288,11 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 019 confirmation uses an atomic `pending → applying` claim so concurrent confirms cannot both apply; failures (duplicate lead, booking conflict, validation) reset the proposal to `pending`. All six write paths use existing module validation and permissions.
 - 019 every chat with a write intent logs action `proposed` and returns the proposal id. A proposal starts a `start` event with `writes_require_confirmation: true`; the proposal is sent as its own SSE `proposal` event and is also included in `done` for resilience.
 - 019 UI adds the “Waiting on you” panel: readable field diff, expiry time, Apply/Dismiss actions, applied/dismissed/expired states, errors, and an Open record link. The session shows “Confirmation required”; no proposal action occurs without the user clicking Apply.
+- 020 adds `AiModule` and authenticated `GET /ai/commands`, returning only commands available to the actor. Entries carry `name`, `description`, `template`, `args`, `roles`, `kind`, and an optional `example` used by the composer chips.
+- 020 command roles: everyone gets `help`, `clear`, `find`, `summarize`, `draft`, `score`, `next`, `move`, and `new-lead`; `cron` is admin/manager; `model` is admin-only. `kind` is `ui`, `read`, or `write`.
+- 020 slash commands are parsed server-side before the SSE stream opens. `//text` becomes the literal message `/text`; unknown commands return `400 unknown_command`; role-forbidden commands return `403 forbidden_command`; UI commands return `400 command_not_sendable`; missing required arguments return `400 command_arguments` with the usage string.
+- 020 templates and argument grammar live in `AiCommandsService`: quoted positional arguments are supported, `/move "Target" to Stage` produces target/stage, and `/new-lead "First" "Last" ["Company"]` requires two arguments and renders a structured create-lead prompt.
+- 020 the rendered prompt is what the planner sees, while `rawMessage` is used for `ai_interactions.prompt` and `agent_proposals.prompt`. Successful read/write sends log `action_taken = slash:<name>`; failures use the same slash tag; UI commands are handled in the composer and are never sent or logged.
+- 020 frontend caches the registry per role for the session, falls back to a built-in role-filtered command list on error, and derives suggestion chips from registry examples. `lib/slash.ts` owns filtering, parsing, usage, help text, and example helpers.
+- 020 the composer opens an inline listbox when the input starts with `/`; filtering is case-insensitive substring with prefix matches first. ↑/↓ wrap the highlight, Enter executes a no-argument UI command or inserts a command’s argument skeleton, Escape closes, and the input exposes combobox/listbox ARIA plus active-descendant state. A `/` button beside the composer opens the same menu on mobile.
+- 020 `/help` and `/clear` are client-side only (`/clear` resets client-held history). In this slice `/model` and `/cron` are registered and role-gated but show a “next slice” notice; their real behavior lands in `021` and `022`.

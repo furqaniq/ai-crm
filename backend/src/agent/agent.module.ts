@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ActivitiesModule } from '../activities/activities.module';
+import { AiModule } from '../ai/ai.module';
 import { AiInteractionsService } from '../ai/ai-interactions.service';
 import { AuthModule } from '../auth/auth.module';
 import { BookingsModule } from '../bookings/bookings.module';
@@ -14,6 +15,7 @@ import { AgentToolsService } from './agent-tools';
 @Module({
   imports: [
     ActivitiesModule,
+    AiModule,
     AuthModule,
     BookingsModule,
     LeadsModule,

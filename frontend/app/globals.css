@@ -2316,3 +2316,93 @@ a { color: var(--cobalt); text-underline-offset: 2px; }
 }
 .proposal-status--error { color: var(--signal-ink); }
 .proposal-diff dd { overflow-wrap: anywhere; }
+
+/* ---------- slash command menu ---------- */
+
+.composer-slash {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border: 2px solid var(--rule);
+  background: var(--white);
+  color: var(--muted);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 0;
+}
+.composer-slash:hover { border-color: var(--signal); color: var(--signal-ink); }
+.composer-slash:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.slash-menu-wrap { padding: 10px 28px 0; }
+.slash-menu-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 6px;
+  color: var(--muted);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.slash-menu {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 268px;
+  overflow-y: auto;
+  border: 1px solid var(--ink);
+  background: var(--white);
+}
+.slash-menu-item {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--rule);
+  cursor: pointer;
+}
+.slash-menu-item:first-child { border-top: 0; }
+.slash-menu-item--active {
+  background: var(--paper);
+  box-shadow: inset 3px 0 0 var(--signal);
+}
+.slash-menu-name {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.slash-menu-description { color: var(--muted); font-size: 12.5px; }
+.slash-kind {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.slash-kind--read { color: var(--cobalt); }
+.slash-kind--write { color: var(--signal-ink); }
+.slash-kind--ui { color: var(--muted); }
+.slash-menu-empty {
+  padding: 12px;
+  color: var(--signal-ink);
+  font-size: 13px;
+}
+.slash-hint {
+  margin: 0;
+  padding: 0 28px 4px;
+  color: var(--signal-ink);
+  font-size: 12.5px;
+}
+
+@media (max-width: 860px) {
+  .slash-menu-wrap,
+  .slash-hint { padding-left: 16px; padding-right: 16px; }
+}
+
+@media (max-width: 560px) {
+  .composer-slash { width: 100%; flex-basis: auto; }
+  .slash-menu-item { grid-template-columns: 92px minmax(0, 1fr); }
+  .slash-kind { display: none; }
+}

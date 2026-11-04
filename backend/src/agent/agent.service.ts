@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { AiCommandsService } from '../ai/ai-commands.service';
 import { AiInteractionsService } from '../ai/ai-interactions.service';
 import { ApiError } from '../common/api-error';
 import {
@@ -13,6 +14,8 @@ import { ProposalEvent } from './agent-proposals.service';
 
 export interface AgentRequest {
   message: string;
+  rawMessage: string;
+  command: string | null;
   history: LlmMessage[];
 }
 
@@ -55,10 +58,14 @@ export class AgentService {
   constructor(
     private readonly tools: AgentToolsService,
     private readonly interactions: AiInteractionsService,
+    private readonly commands: AiCommandsService,
     @Inject(LLM_CLIENT) private readonly llm: LlmStreamingClient,
   ) {}
 
-  parseRequest(body: Record<string, unknown> | undefined): AgentRequest {
+  parseRequest(
+    actor: Actor,
+    body: Record<string, unknown> | undefined,
+  ): AgentRequest {
     const fields: Record<string, string> = {};
     const message =
       typeof body?.message === 'string' ? body.message.trim() : '';
@@ -75,7 +82,14 @@ export class AgentService {
       throw new ApiError(400, 'validation_error', 'Validation failed', fields);
     }
 
-    return { message, history };
+    const resolved = this.commands.resolve(actor, message);
+
+    return {
+      message: resolved?.prompt ?? message,
+      rawMessage: message,
+      command: resolved?.command || null,
+      history,
+    };
   }
 
   async stream(
@@ -86,6 +100,7 @@ export class AgentService {
     send('start', {
       read_only: true,
       writes_require_confirmation: true,
+      command: request.command,
     });
 
     try {
@@ -117,7 +132,7 @@ export class AgentService {
           actor,
           tool,
           call.arguments,
-          request.message,
+          request.rawMessage,
         );
         trace.push(entry);
         send('tool_call', publicTrace(entry));
@@ -142,7 +157,7 @@ export class AgentService {
         const interactionId = await this.interactions.log({
           actorId: actor.id,
           kind: 'agent_chat',
-          prompt: request.message,
+          prompt: request.rawMessage,
           response: {
             proposal_id: proposals[0].id,
             proposals: proposals.map((proposal) => ({
@@ -151,7 +166,7 @@ export class AgentService {
               entity: proposal.entity,
             })),
           },
-          action: 'proposed',
+          action: slashAction(request) ?? 'proposed',
           relatedType: proposals[0].entity,
           relatedId: proposals[0].record_id,
         });
@@ -186,9 +201,9 @@ export class AgentService {
       const interactionId = await this.interactions.log({
         actorId: actor.id,
         kind: 'agent_chat',
-        prompt: request.message,
+        prompt: request.rawMessage,
         response: answer,
-        action: 'answered',
+        action: slashAction(request) ?? 'answered',
         relatedType: 'agent',
         relatedId: null,
       });
@@ -214,9 +229,9 @@ export class AgentService {
         interactionId = await this.interactions.log({
           actorId: actor.id,
           kind: 'agent_chat',
-          prompt: request.message,
+          prompt: request.rawMessage,
           response: { error: code },
-          action: 'failed',
+          action: slashAction(request) ?? 'failed',
           relatedType: 'agent',
           relatedId: null,
         });
@@ -406,6 +421,10 @@ function parsePlan(
   }
 
   return planned.length > 0 ? planned : fallbackPlan(message);
+}
+
+function slashAction(request: AgentRequest): string | null {
+  return request.command ? `slash:${request.command}` : null;
 }
 
 function proposalFromEntry(entry: ToolTrace): ProposalEvent | null {

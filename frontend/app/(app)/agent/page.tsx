@@ -3,6 +3,16 @@
 import Link from 'next/link';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import {
+  AiCommand,
+  commandExamples,
+  filterCommands,
+  hasEnoughArguments,
+  helpText,
+  parseInputCommand,
+  fallbackCommands,
+} from '@/lib/slash';
 import { formatDateTime, responseError } from '@/lib/ui';
 
 interface AgentArtifact {
@@ -19,6 +29,7 @@ interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   error?: boolean;
+  local?: boolean;
   artifacts?: AgentArtifact[];
 }
 
@@ -44,11 +55,7 @@ interface AgentProposal {
   status?: string;
 }
 
-const SUGGESTIONS = [
-  'Which leads have had no activity in 14 days?',
-  'Show me the open deals in the pipeline',
-  'Which leads are unassigned?',
-];
+let commandCache: { role: string; commands: AiCommand[] } | null = null;
 
 const TOOL_LABELS: Record<string, string> = {
   list_leads: 'Lead list',
@@ -68,7 +75,14 @@ const TOOL_LABELS: Record<string, string> = {
 };
 
 export default function AgentPage() {
+  const { user } = useAuth();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [commands, setCommands] = useState<AiCommand[]>(
+    fallbackCommands(user?.role),
+  );
+  const [slashDismissed, setSlashDismissed] = useState(false);
+  const [slashIndex, setSlashIndex] = useState(0);
+  const [slashHint, setSlashHint] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
   const [status, setStatus] = useState('Ready');
@@ -80,6 +94,40 @@ export default function AgentPage() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    const role = user?.role ?? 'rep';
+    const fallback = fallbackCommands(role);
+
+    if (commandCache?.role === role) {
+      setCommands(commandCache.commands);
+      return;
+    }
+
+    let cancelled = false;
+    setCommands(fallback);
+
+    apiFetch('/ai/commands')
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(await responseError(response));
+        }
+        return response.json();
+      })
+      .then((data) => {
+        const parsed = parseCommands(data);
+
+        if (!cancelled && parsed.length > 0) {
+          commandCache = { role, commands: parsed };
+          setCommands(parsed);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.role]);
+
+  useEffect(() => {
     const thread = threadRef.current;
 
     if (thread) {
@@ -87,15 +135,36 @@ export default function AgentPage() {
     }
   }, [messages, streaming]);
 
-  async function sendPrompt(value: string) {
+  const slashQuery =
+    input.startsWith('/') && !input.startsWith('//') && !slashDismissed
+      ? input.slice(1)
+      : null;
+  const menuOpen = slashQuery !== null && !slashQuery.includes(' ');
+  const filteredCommands = menuOpen
+    ? filterCommands(commands, slashQuery ?? '')
+    : [];
+  const activeIndex = filteredCommands.length
+    ? Math.min(slashIndex, filteredCommands.length - 1)
+    : 0;
+  const examples = commandExamples(commands);
+
+  useEffect(() => {
+    setSlashIndex(0);
+  }, [slashQuery]);
+
+  async function sendPrompt(value: string, options?: { display?: string }) {
     const prompt = value.trim();
 
     if (!prompt || streaming) {
       return;
     }
 
+    const display = options?.display ?? prompt;
+
     const history = messages
-      .filter((message) => !message.error && message.content.trim())
+      .filter(
+        (message) => !message.local && !message.error && message.content.trim(),
+      )
       .map((message) => ({
         role: message.role,
         content: message.content,
@@ -104,7 +173,7 @@ export default function AgentPage() {
 
     setMessages((current) => [
       ...current,
-      { id: newId(), role: 'user', content: prompt },
+      { id: newId(), role: 'user', content: display },
       { id: assistantId, role: 'assistant', content: '' },
     ]);
     setInput('');
@@ -248,7 +317,147 @@ export default function AgentPage() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (streaming) {
+      return;
+    }
+
+    const parsed = parseInputCommand(input, commands);
+
+    if (parsed?.kind === 'literal') {
+      setSlashHint(null);
+      void sendPrompt(input, { display: parsed.message });
+      return;
+    }
+
+    if (parsed?.kind === 'unknown') {
+      setSlashHint('Unknown command — try /help');
+      return;
+    }
+
+    if (parsed?.kind === 'command') {
+      if (!hasEnoughArguments(parsed.command, parsed.args)) {
+        setSlashHint(`Usage: ${parsed.usage}`);
+        return;
+      }
+
+      executeCommand(parsed.command, input.trim());
+      return;
+    }
+
     void sendPrompt(input);
+  }
+
+  function executeCommand(command: AiCommand, raw: string) {
+    setSlashHint(null);
+
+    if (command.name === 'help') {
+      addLocalExchange(raw, helpText(commands));
+      return;
+    }
+
+    if (command.name === 'clear') {
+      newChat();
+      return;
+    }
+
+    if (command.name === 'model') {
+      addLocalExchange(
+        raw,
+        'Model selection ships in the next slice. Nothing changed.',
+      );
+      return;
+    }
+
+    if (command.name === 'cron') {
+      addLocalExchange(
+        raw,
+        'Recurring activities ship in the next slice. Nothing changed.',
+      );
+      return;
+    }
+
+    void sendPrompt(raw);
+  }
+
+  function selectCommand(command: AiCommand) {
+    if (command.kind === 'ui' || command.args.length === 0) {
+      executeCommand(command, `/${command.name}`);
+      setInput('');
+      return;
+    }
+
+    setInput(`/${command.name} `);
+    setSlashDismissed(true);
+    setSlashHint(null);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }
+
+  function addLocalExchange(userText: string, assistantText: string) {
+    setMessages((current) => [
+      ...current,
+      { id: newId(), role: 'user', content: userText, local: true },
+      { id: newId(), role: 'assistant', content: assistantText, local: true },
+    ]);
+    setInput('');
+    setSlashHint(null);
+    inputRef.current?.focus();
+  }
+
+  function openSlash() {
+    if (streaming) {
+      return;
+    }
+
+    if (!input.startsWith('/')) {
+      setInput('/');
+    }
+
+    setSlashDismissed(false);
+    setSlashHint(null);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }
+
+  function handleComposerKeyDown(
+    event: React.KeyboardEvent<HTMLInputElement>,
+  ) {
+    if (!menuOpen) {
+      return;
+    }
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+
+      if (filteredCommands.length === 0) {
+        return;
+      }
+
+      const direction = event.key === 'ArrowDown' ? 1 : -1;
+      setSlashIndex(
+        (current) =>
+          (current + direction + filteredCommands.length) %
+          filteredCommands.length,
+      );
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      setSlashDismissed(true);
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      const command = filteredCommands[activeIndex];
+
+      if (!command) {
+        setSlashHint('Unknown command — try /help');
+        return;
+      }
+
+      selectCommand(command);
+    }
   }
 
   function newChat() {
@@ -312,20 +521,78 @@ export default function AgentPage() {
         </div>
 
         <div className="composer-area">
-          <div className="chips" aria-label="Suggested prompts">
-            {SUGGESTIONS.map((suggestion) => (
-              <button
-                key={suggestion}
-                type="button"
-                className="chip"
-                disabled={streaming}
-                onClick={() => void sendPrompt(suggestion)}
+          {examples.length > 0 && (
+            <div className="chips" aria-label="Suggested commands">
+              {examples.map((example) => (
+                <button
+                  key={example}
+                  type="button"
+                  className="chip"
+                  disabled={streaming}
+                  onClick={() => void sendPrompt(example)}
+                >
+                  {example}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {menuOpen && (
+            <div className="slash-menu-wrap">
+              <div className="slash-menu-head">
+                <span>Commands</span>
+                <span>↑↓ choose · Enter select · Esc close</span>
+              </div>
+              <ul
+                id="slash-command-menu"
+                className="slash-menu"
+                role="listbox"
+                aria-label="Slash commands"
               >
-                {suggestion}
-              </button>
-            ))}
-          </div>
+                {filteredCommands.length === 0 ? (
+                  <li className="slash-menu-empty" role="status">
+                    Unknown command — try /help
+                  </li>
+                ) : (
+                  filteredCommands.map((command, index) => (
+                    <li
+                      key={command.name}
+                      id={`slash-command-${command.name}`}
+                      className={`slash-menu-item${
+                        index === activeIndex ? ' slash-menu-item--active' : ''
+                      }`}
+                      role="option"
+                      aria-selected={index === activeIndex}
+                      onMouseDown={(event) => {
+                        event.preventDefault();
+                        selectCommand(command);
+                      }}
+                    >
+                      <span className="slash-menu-name">/{command.name}</span>
+                      <span className="slash-menu-description">
+                        {command.description}
+                      </span>
+                      <span className={`slash-kind slash-kind--${command.kind}`}>
+                        {command.kind}
+                      </span>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </div>
+          )}
+
           <form className="composer" onSubmit={submit}>
+            <button
+              type="button"
+              className="composer-slash"
+              aria-label="Open slash commands"
+              title="Slash commands"
+              disabled={streaming}
+              onClick={openSlash}
+            >
+              /
+            </button>
             <label className="sr-only" htmlFor="agent-prompt">
               Ask Relay
             </label>
@@ -335,9 +602,23 @@ export default function AgentPage() {
               name="prompt"
               type="text"
               autoComplete="off"
-              placeholder="Ask Relay about your leads, deals, or bookings…"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={menuOpen}
+              aria-controls="slash-command-menu"
+              aria-activedescendant={
+                menuOpen && filteredCommands[activeIndex]
+                  ? `slash-command-${filteredCommands[activeIndex].name}`
+                  : undefined
+              }
+              placeholder="Ask Relay, or type / for commands…"
               value={input}
-              onChange={(event) => setInput(event.target.value)}
+              onChange={(event) => {
+                setInput(event.target.value);
+                setSlashDismissed(false);
+                setSlashHint(null);
+              }}
+              onKeyDown={handleComposerKeyDown}
               disabled={streaming}
             />
             <button
@@ -348,9 +629,14 @@ export default function AgentPage() {
               {streaming ? 'Reading…' : 'Send'}
             </button>
           </form>
+          {slashHint && (
+            <p className="slash-hint" role="status">
+              {slashHint}
+            </p>
+          )}
           <p className="composer-note">
-            Enter to send · writes arrive as proposals · nothing changes until
-            you confirm
+            Type / for commands · reads stream · writes wait for your
+            confirmation
           </p>
         </div>
       </div>
@@ -363,6 +649,7 @@ export default function AgentPage() {
               <span className="panel-meta">1 proposal</span>
             </div>
             <ProposalPanel
+              key={proposal.id}
               proposal={proposal}
               onResolved={(state) => {
                 setStatus(
@@ -954,6 +1241,48 @@ function parseBlock(
 
 function newId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function parseCommands(value: unknown): AiCommand[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value.flatMap((entry) => {
+    if (typeof entry !== 'object' || entry === null) {
+      return [];
+    }
+
+    const command = entry as Record<string, unknown>;
+
+    if (
+      typeof command.name !== 'string' ||
+      typeof command.description !== 'string' ||
+      typeof command.template !== 'string' ||
+      (command.kind !== 'ui' &&
+        command.kind !== 'read' &&
+        command.kind !== 'write') ||
+      !Array.isArray(command.args) ||
+      !command.args.every((arg) => typeof arg === 'string') ||
+      !Array.isArray(command.roles) ||
+      !command.roles.every((role) => typeof role === 'string')
+    ) {
+      return [];
+    }
+
+    return [
+      {
+        name: command.name,
+        description: command.description,
+        template: command.template,
+        args: command.args as string[],
+        roles: command.roles as string[],
+        kind: command.kind,
+        example:
+          typeof command.example === 'string' ? command.example : undefined,
+      },
+    ];
+  });
 }
 
 function parseProposal(value: unknown): AgentProposal | null {

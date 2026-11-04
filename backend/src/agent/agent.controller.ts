@@ -49,7 +49,7 @@ export class AgentController {
     @Res() response: Response,
     @Body() body: Record<string, unknown>,
   ) {
-    const parsed = this.agent.parseRequest(body ?? {});
+    const parsed = this.agent.parseRequest(actor(request), body ?? {});
 
     response.status(200);
     response.setHeader('Content-Type', 'text/event-stream');
