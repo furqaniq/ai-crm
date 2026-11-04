@@ -18,6 +18,9 @@ export interface Lead {
   company: string | null;
   email: string | null;
   phone: string | null;
+  company_domain: string | null;
+  industry: string | null;
+  company_size: string | null;
   source: string;
   status: string;
   owner_id: string | null;
@@ -60,6 +63,9 @@ interface CreatePayload {
   company: string | null;
   email: string | null;
   phone: string | null;
+  company_domain: string | null;
+  industry: string | null;
+  company_size: string | null;
   source: string;
   status: string;
   owner_id: string | null;
@@ -337,6 +343,23 @@ export class LeadsService {
     if ('phone' in body) {
       changes.phone = optionalText(body.phone, fields, 'phone');
     }
+    if ('company_domain' in body) {
+      changes.company_domain = optionalText(
+        body.company_domain,
+        fields,
+        'company_domain',
+      );
+    }
+    if ('industry' in body) {
+      changes.industry = optionalText(body.industry, fields, 'industry');
+    }
+    if ('company_size' in body) {
+      changes.company_size = optionalText(
+        body.company_size,
+        fields,
+        'company_size',
+      );
+    }
     if ('notes' in body) {
       changes.notes = optionalText(body.notes, fields, 'notes');
     }
@@ -554,6 +577,17 @@ export class LeadsService {
     const company = optionalText(body.company, fields, 'company');
     const email = emailField(body.email, fields);
     const phone = optionalText(body.phone, fields, 'phone');
+    const company_domain = optionalText(
+      body.company_domain,
+      fields,
+      'company_domain',
+    );
+    const industry = optionalText(body.industry, fields, 'industry');
+    const company_size = optionalText(
+      body.company_size,
+      fields,
+      'company_size',
+    );
     const notes = optionalText(body.notes, fields, 'notes');
     const source =
       options.source === 'input'
@@ -604,6 +638,9 @@ export class LeadsService {
       company,
       email,
       phone,
+      company_domain,
+      industry,
+      company_size,
       source,
       status,
       owner_id: ownerId,
@@ -639,8 +676,8 @@ export class LeadsService {
   private async insert(payload: CreatePayload): Promise<LeadRow> {
     const result = await this.db.query<LeadRow>(
       `INSERT INTO leads
-         (first_name, last_name, company, email, phone, source, status, owner_id, tags, notes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         (first_name, last_name, company, email, phone, company_domain, industry, company_size, source, status, owner_id, tags, notes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        RETURNING *`,
       [
         payload.first_name,
@@ -648,6 +685,9 @@ export class LeadsService {
         payload.company,
         payload.email,
         payload.phone,
+        payload.company_domain,
+        payload.industry,
+        payload.company_size,
         payload.source,
         payload.status,
         payload.owner_id,
@@ -781,6 +821,9 @@ function toLead(row: LeadRow): Lead {
     company: row.company,
     email: row.email,
     phone: row.phone,
+    company_domain: row.company_domain,
+    industry: row.industry,
+    company_size: row.company_size,
     source: row.source,
     status: row.status,
     owner_id: row.owner_id,

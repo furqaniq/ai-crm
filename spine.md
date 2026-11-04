@@ -22,7 +22,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 004 | Leads CRUD | AFK | 003 | `done` | `feat(004)` |
 | 005 | Lead capture + duplicates | AFK | 004 | `done` | `feat(005)` |
 | 006 | Lead scoring | AFK | 004 | `done` | `feat(006)` |
-| 007 | Lead enrichment | AFK | 006 | `todo` | — |
+| 007 | Lead enrichment | AFK | 006 | `done` | `feat(007)` |
 | 008 | Pipelines + stages | AFK | 002 | `todo` | — |
 | 009 | Opportunities kanban | AFK | 008 | `todo` | — |
 | 010 | Lead → opportunity conversion | AFK | 004, 009 | `todo` | — |
@@ -82,6 +82,10 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 006 | Scoring endpoint persists the score; create/update rescore automatically | green |
 | 2026-11-04 | 006 | Score visibility follows lead visibility (reps only score their own) | green |
 | 2026-11-04 | 006 | UI smoke: score, band, ticks, explanation, and recompute on lead detail | green |
+| 2026-11-04 | 007 | Parser filters suggestions to enrichable fields, skips no-ops, tags confidence, and builds the prompt | green |
+| 2026-11-04 | 007 | Enrichment endpoint logs the interaction and leaves the lead untouched; accept applies through the guarded update path | green |
+| 2026-11-04 | 007 | Model failures return `502` with a safe message and log a failed interaction | green |
+| 2026-11-04 | 007 | UI smoke: suggestions with before/after diff, confidence, accept, and dismiss | green |
 
 ## Completion log
 
@@ -95,6 +99,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 004 | Leads: CRUD, role-scoped visibility, owner assignment, search/filter/sort/pagination, archive/hard delete, list + create + detail UI with timeline | `feat(004)` |
 | 2026-11-04 | 005 | Lead capture: public `POST /public/leads` + `/capture` page with abuse protection, authenticated `POST /leads/capture`, duplicate email/phone warnings with explicit override | `feat(005)` |
 | 2026-11-04 | 006 | Lead scoring: deterministic pure rubric, quality bands and reasons, persisted on create/update and via `POST /leads/:id/score`, score panel with ticks + explanation in the lead UI | `feat(006)` |
+| 2026-11-04 | 007 | Lead enrichment: per-field AI suggestions with confidence and diff, accept/dismiss UI, `ai_interactions` logging, guarded accept path; leads gain `company_domain`, `industry`, `company_size` | `feat(007)` |
 
 ## Notes
 
@@ -121,3 +126,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 006 rubric: fit 0–30 (company 8, email 8, phone 7, tags 3, notes 4), engagement 0–30 (≤3d 30, ≤7d 24, ≤14d 16, ≤30d 8), source 0–20 (referral 20, web 16, outbound 12, manual 10, api 8, import 6), value 0–20 (status qualified 6 / converted 4 / contacted 3 plus enterprise 6, vip 5, high-value 5, priority 4). Bands: hot ≥80, warm 60–79, cold 40–59, inactive <40.
 - 006 score is persisted on create/update and on demand without touching `updated_at`, so it does not add timeline noise. Activity recency reads the `activities` table once issue `011` creates it; until then engagement is 0.
 - 006 `POST /leads/:id/score` returns `{ score: { value, band, reasons }, lead }`; the lead detail page calls it on load to show the explanation.
+- 007 uses an OpenAI-compatible LLM client (`LLM_BASE_URL`, `LLM_MODEL`, optional `LLM_API_KEY`), defaulting to a local Ollama-style endpoint. Tests override the `LLM_CLIENT` provider; no network calls run in the suite.
+- 007 suggestions are limited to `company_domain`, `phone` (normalization), and missing `industry` / `company_size`; no-op values are dropped, confidence is normalized to `low | medium | high`, and at most five suggestions are returned.
+- 007 requests log `enrichment_request` (action `suggested` or `failed`); accepting logs `enrichment_accept` (action `accepted`) and calls `LeadsService.update`, so visibility and RBAC are unchanged. Nothing is auto-applied.
+- 007 adds migration `005_lead_enrichment.sql` with the firmographic columns and `ai_interactions`; the Docker backend reaches a host model via `host.docker.internal` (`extra_hosts`).

@@ -27,6 +27,9 @@ interface LeadDetail {
   company: string | null;
   email: string | null;
   phone: string | null;
+  company_domain: string | null;
+  industry: string | null;
+  company_size: string | null;
   source: string;
   status: string;
   owner_id: string | null;
@@ -52,6 +55,15 @@ interface ScoreResult {
   reasons: string[];
 }
 
+interface EnrichmentSuggestion {
+  field: string;
+  label: string;
+  current: string | null;
+  value: string;
+  confidence: 'low' | 'medium' | 'high';
+  reason: string;
+}
+
 export default function LeadDetailPage() {
   const { user } = useAuth();
   const router = useRouter();
@@ -67,6 +79,12 @@ export default function LeadDetailPage() {
   const [busy, setBusy] = useState(false);
   const [scoreInfo, setScoreInfo] = useState<ScoreResult | null>(null);
   const [scoring, setScoring] = useState(false);
+  const [suggestions, setSuggestions] = useState<EnrichmentSuggestion[] | null>(
+    null,
+  );
+  const [enriching, setEnriching] = useState(false);
+  const [enrichError, setEnrichError] = useState<string | null>(null);
+  const [accepting, setAccepting] = useState<string | null>(null);
 
   useEffect(() => {
     if (!id) {
@@ -162,6 +180,72 @@ export default function LeadDetailPage() {
     }
 
     setScoring(false);
+  }
+
+  async function findSuggestions() {
+    if (!id) return;
+    setEnriching(true);
+    setEnrichError(null);
+    setNotice(null);
+
+    const response = await apiFetch(`/leads/${id}/enrich`, { method: 'POST' });
+
+    if (!response.ok) {
+      setEnrichError(await responseError(response));
+    } else {
+      const data = await response.json();
+      setSuggestions(data.suggestions as EnrichmentSuggestion[]);
+    }
+
+    setEnriching(false);
+  }
+
+  async function acceptSuggestion(suggestion: EnrichmentSuggestion) {
+    if (!id) return;
+    setAccepting(suggestion.field);
+    setEnrichError(null);
+    setNotice(null);
+
+    const response = await apiFetch(`/leads/${id}/enrich/accept`, {
+      method: 'POST',
+      body: JSON.stringify({
+        field: suggestion.field,
+        value: suggestion.value,
+      }),
+    });
+
+    if (!response.ok) {
+      setEnrichError(await responseError(response));
+      setAccepting(null);
+      return;
+    }
+
+    const data = await response.json();
+    setLead(data.lead as LeadDetail);
+    setTimeline(data.timeline as TimelineEvent[]);
+    setSuggestions(
+      (current) =>
+        current?.filter((item) => item.field !== suggestion.field) ?? null,
+    );
+    setNotice(`${suggestion.label} updated from the AI suggestion.`);
+
+    const scoreResponse = await apiFetch(`/leads/${id}/score`, {
+      method: 'POST',
+    });
+    if (scoreResponse.ok) {
+      const scoreData = await scoreResponse.json();
+      setScoreInfo(scoreData.score as ScoreResult);
+      setLead(scoreData.lead as LeadDetail);
+    }
+
+    setAccepting(null);
+  }
+
+  function dismissSuggestion(suggestion: EnrichmentSuggestion) {
+    setSuggestions(
+      (current) =>
+        current?.filter((item) => item.field !== suggestion.field) ?? null,
+    );
   }
 
   async function archive() {
@@ -275,6 +359,18 @@ export default function LeadDetailPage() {
           <div>
             <dt className="meta-label">Company</dt>
             <dd className="meta-value">{lead.company ?? '—'}</dd>
+          </div>
+          <div>
+            <dt className="meta-label">Company domain</dt>
+            <dd className="meta-value">{lead.company_domain ?? '—'}</dd>
+          </div>
+          <div>
+            <dt className="meta-label">Industry</dt>
+            <dd className="meta-value">{lead.industry ?? '—'}</dd>
+          </div>
+          <div>
+            <dt className="meta-label">Company size</dt>
+            <dd className="meta-value">{lead.company_size ?? '—'}</dd>
           </div>
           <div>
             <dt className="meta-label">Email</dt>
@@ -398,6 +494,89 @@ export default function LeadDetailPage() {
           <div className="empty">Score is unavailable for this lead.</div>
         )}
       </section>
+
+      {!lead.archived_at && (
+        <section className="sec">
+          <div className="sec-head">
+            <h2>AI enrichment</h2>
+            <div className="sec-tools">
+              <span className="sec-note">Never applied automatically</span>
+              <button
+                type="button"
+                className="btn btn--sm btn--ghost"
+                disabled={enriching || accepting !== null}
+                onClick={() => void findSuggestions()}
+              >
+                {enriching
+                  ? 'Thinking…'
+                  : suggestions === null
+                    ? 'Find suggestions'
+                    : 'Refresh'}
+              </button>
+            </div>
+          </div>
+
+          {enrichError && (
+            <p className="form-error section-error" role="status">
+              {enrichError}
+            </p>
+          )}
+
+          {suggestions === null ? (
+            <div className="enrich-empty">
+              Ask the AI to fill missing details and normalize fields. Nothing
+              changes until you accept a suggestion.
+            </div>
+          ) : suggestions.length === 0 ? (
+            <div className="enrich-empty">
+              No enrichment suggestions for this lead.
+            </div>
+          ) : (
+            <ul className="enrich-list">
+              {suggestions.map((suggestion) => (
+                <li key={suggestion.field} className="enrich-item">
+                  <div className="enrich-head">
+                    <span className="enrich-field">{suggestion.label}</span>
+                    <span
+                      className={`confidence confidence--${suggestion.confidence}`}
+                    >
+                      {suggestion.confidence}
+                    </span>
+                  </div>
+                  <div className="enrich-diff">
+                    <span className="enrich-current mono">
+                      {suggestion.current ?? 'empty'}
+                    </span>
+                    <span className="enrich-arrow" aria-hidden="true">
+                      →
+                    </span>
+                    <span className="enrich-next mono">{suggestion.value}</span>
+                  </div>
+                  <p className="enrich-reason">{suggestion.reason}</p>
+                  <div className="enrich-actions">
+                    <button
+                      type="button"
+                      className="btn btn--sm"
+                      disabled={accepting !== null}
+                      onClick={() => void acceptSuggestion(suggestion)}
+                    >
+                      {accepting === suggestion.field ? 'Applying…' : 'Accept'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--sm btn--ghost"
+                      disabled={accepting !== null}
+                      onClick={() => dismissSuggestion(suggestion)}
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section className="sec">
         <div className="sec-head">

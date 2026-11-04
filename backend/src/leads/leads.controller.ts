@@ -16,6 +16,7 @@ import { Request, Response } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
 import { AuthUser } from '../auth/auth.service';
 import { Actor, Role } from '../policy/policy';
+import { EnrichmentService } from '../enrichment/enrichment.service';
 import { LeadsService } from './leads.service';
 
 type AuthedRequest = Request & { user: AuthUser };
@@ -23,7 +24,10 @@ type AuthedRequest = Request & { user: AuthUser };
 @Controller('leads')
 @UseGuards(AuthGuard)
 export class LeadsController {
-  constructor(private readonly leads: LeadsService) {}
+  constructor(
+    private readonly leads: LeadsService,
+    private readonly enrichment: EnrichmentService,
+  ) {}
 
   @Get('owners')
   owners(@Req() request: AuthedRequest) {
@@ -80,6 +84,31 @@ export class LeadsController {
     @Body() body: Record<string, unknown>,
   ) {
     return this.leads.update(actor(request), id, body ?? {});
+  }
+
+  @Post(':id/enrich')
+  @HttpCode(200)
+  enrich(@Req() request: AuthedRequest, @Param('id') id: string) {
+    return this.enrichment.suggest(
+      request.user.id,
+      request.user.role,
+      id,
+    );
+  }
+
+  @Post(':id/enrich/accept')
+  @HttpCode(200)
+  acceptEnrichment(
+    @Req() request: AuthedRequest,
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.enrichment.accept(
+      request.user.id,
+      request.user.role,
+      id,
+      body ?? {},
+    );
   }
 
   @Post(':id/score')

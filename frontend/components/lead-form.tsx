@@ -8,6 +8,9 @@ export interface LeadValues {
   company: string;
   email: string;
   phone: string;
+  company_domain: string;
+  industry: string;
+  company_size: string;
   source: string;
   status: string;
   tags: string;
@@ -53,6 +56,9 @@ export function emptyLeadValues(ownerId = ''): LeadValues {
     company: '',
     email: '',
     phone: '',
+    company_domain: '',
+    industry: '',
+    company_size: '',
     source: 'manual',
     status: 'new',
     tags: '',
@@ -67,6 +73,9 @@ export function leadToValues(lead: {
   company: string | null;
   email: string | null;
   phone: string | null;
+  company_domain?: string | null;
+  industry?: string | null;
+  company_size?: string | null;
   source: string;
   status: string;
   tags: string[];
@@ -79,6 +88,9 @@ export function leadToValues(lead: {
     company: lead.company ?? '',
     email: lead.email ?? '',
     phone: lead.phone ?? '',
+    company_domain: lead.company_domain ?? '',
+    industry: lead.industry ?? '',
+    company_size: lead.company_size ?? '',
     source: lead.source,
     status: lead.status,
     tags: lead.tags.join(', '),
@@ -94,6 +106,9 @@ export function valuesToPayload(values: LeadValues) {
     company: values.company || null,
     email: values.email || null,
     phone: values.phone || null,
+    company_domain: values.company_domain || null,
+    industry: values.industry || null,
+    company_size: values.company_size || null,
     source: values.source,
     status: values.status,
     tags: values.tags
@@ -183,6 +198,37 @@ export function LeadForm({
             id="lead-phone"
             value={values.phone}
             onChange={(event) => set('phone', event.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="form-row">
+        <div className="field">
+          <label htmlFor="lead-domain">Company domain</label>
+          <input
+            id="lead-domain"
+            value={values.company_domain}
+            onChange={(event) => set('company_domain', event.target.value)}
+            placeholder="example.com"
+          />
+        </div>
+
+        <div className="field">
+          <label htmlFor="lead-industry">Industry</label>
+          <input
+            id="lead-industry"
+            value={values.industry}
+            onChange={(event) => set('industry', event.target.value)}
+          />
+        </div>
+
+        <div className="field">
+          <label htmlFor="lead-size">Company size</label>
+          <input
+            id="lead-size"
+            value={values.company_size}
+            onChange={(event) => set('company_size', event.target.value)}
+            placeholder="51-200"
           />
         </div>
       </div>

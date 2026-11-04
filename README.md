@@ -40,6 +40,10 @@ Migrations and deterministic seed data run automatically when the backend starts
 
 `llm` is `configured` when both `LLM_BASE_URL` and `LLM_MODEL` are set.
 
+## AI enrichment
+
+Lead enrichment uses an OpenAI-compatible chat endpoint (`LLM_BASE_URL`, `LLM_MODEL`, optional `LLM_API_KEY`). The default target is a local model such as Ollama: run `ollama serve` and pull a model, then set `LLM_MODEL`. The Docker backend reaches the host at `host.docker.internal`; a backend running directly on the host uses `http://localhost:11434/v1`. If no model is reachable, the enrichment request returns `502 llm_unavailable` and the UI shows the error without changing the lead.
+
 ## Development
 
 ```bash

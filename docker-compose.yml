@@ -30,6 +30,8 @@ services:
       ORG_TIMEZONE: ${ORG_TIMEZONE:-UTC}
       WORKING_HOURS: ${WORKING_HOURS:-09:00-17:00}
       PUBLIC_CAPTURE_ORIGINS: ${PUBLIC_CAPTURE_ORIGINS:-http://localhost:3000,http://localhost:3002}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "${BACKEND_PORT:-3001}:3001"
     depends_on:
