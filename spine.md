@@ -25,7 +25,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 007 | Lead enrichment | AFK | 006 | `done` | `feat(007)` |
 | 008 | Pipelines + stages | AFK | 002 | `done` | `feat(008)` |
 | 009 | Opportunities kanban | AFK | 008 | `done` | `feat(009)` |
-| 010 | Lead → opportunity conversion | AFK | 004, 009 | `todo` | — |
+| 010 | Lead → opportunity conversion | AFK | 004, 009 | `done` | `feat(010)` |
 | 011 | Activities | AFK | 004, 009 | `todo` | — |
 | 012 | Bookings calendar + reminders | AFK | 002 | `todo` | — |
 | 013 | Availability engine | AFK | 012 | `todo` | — |
@@ -98,6 +98,11 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 009 | Win sets `won_at`; loss requires a ≤500-character reason and sets `lost_at`; closed deals cannot close twice | green |
 | 2026-11-04 | 009 | Seed creates three generic open opportunities idempotently | green |
 | 2026-11-04 | 009 | UI smoke: board totals, drag to another stage, detail edit, probability override, stage move, and lost flow | green |
+| 2026-11-04 | 010 | Conversion creates a linked opportunity in the default pipeline’s first stage, copies the lead owner, defaults value to 0, and marks the lead converted | green |
+| 2026-11-04 | 010 | Notes and activities move from the lead to the new opportunity; converted leads disappear from default lead lists and remain visible under `status=converted` | green |
+| 2026-11-04 | 010 | Converted and archived leads are refused with `409`, and reps cannot convert another owner’s lead | green |
+| 2026-11-04 | 010 | A forced failure during conversion rolls back the opportunity, note/activity moves, and lead status | green |
+| 2026-11-04 | 010 | UI smoke: convert from lead detail, land on the new deal, set its value, and see the converted lead status | green |
 
 ## Completion log
 
@@ -114,6 +119,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 007 | Lead enrichment: per-field AI suggestions with confidence and diff, accept/dismiss UI, `ai_interactions` logging, guarded accept path; leads gain `company_domain`, `industry`, `company_size` | `feat(007)` |
 | 2026-11-04 | 008 | Pipelines + stages: multiple pipelines with one default, ordered stages with probabilities, atomic reorder, deletion guards, seeded Sales pipeline, configuration UI | `feat(008)` |
 | 2026-11-04 | 009 | Opportunities: CRUD with role scoping, stage moves with probability override rules, win/loss with reasons, kanban board with drag and drop and stage totals, deal detail/outcome UI, generic seeded deals | `feat(009)` |
+| 2026-11-04 | 010 | Lead conversion: atomic convert action, linked opportunity in the default pipeline, owner/history carry-over, converted leads excluded from active lists, conversion UI and deal handoff | `feat(010)` |
 
 ## Notes
 
@@ -138,7 +144,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 005 public submissions rate-limit on `X-Forwarded-For` (falling back to `req.ip`) so the Next `/api` proxy does not collapse all clients into one bucket.
 - 005 seed/demo lead list is kept clean by archiving integration-test leads in `afterAll`; archived rows remain in the database.
 - 006 rubric: fit 0–30 (company 8, email 8, phone 7, tags 3, notes 4), engagement 0–30 (≤3d 30, ≤7d 24, ≤14d 16, ≤30d 8), source 0–20 (referral 20, web 16, outbound 12, manual 10, api 8, import 6), value 0–20 (status qualified 6 / converted 4 / contacted 3 plus enterprise 6, vip 5, high-value 5, priority 4). Bands: hot ≥80, warm 60–79, cold 40–59, inactive <40.
-- 006 score is persisted on create/update and on demand without touching `updated_at`, so it does not add timeline noise. Activity recency reads the `activities` table once issue `011` creates it; until then engagement is 0.
+- 006 score is persisted on create/update and on demand without touching `updated_at`, so it does not add timeline noise. Activity recency reads the `activities` table created by issue `010`.
 - 006 `POST /leads/:id/score` returns `{ score: { value, band, reasons }, lead }`; the lead detail page calls it on load to show the explanation.
 - 007 uses an OpenAI-compatible LLM client (`LLM_BASE_URL`, `LLM_MODEL`, optional `LLM_API_KEY`), defaulting to a local Ollama-style endpoint. Tests override the `LLM_CLIENT` provider; no network calls run in the suite.
 - 007 suggestions are limited to `company_domain`, `phone` (normalization), and missing `industry` / `company_size`; no-op values are dropped, confidence is normalized to `low | medium | high`, and at most five suggestions are returned.
@@ -157,3 +163,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 009 board shows one column per stage with counts, values, and stage totals; drag and drop calls the stage endpoint. Cards show title, value, owner initials, and lead score ticks when the deal has a source lead. The detail page edits fields, moves stages, and wins/loses the deal.
 - 009 seed adds three generic open opportunities (Harborline Goods renewal, Northwind Studio expansion, Cedar & Co onboarding) keyed by title so re-seeding is idempotent.
 - 009 pipeline deletion now also has a live `pipeline_in_use` guard once opportunities reference a pipeline.
+- 010 adds `POST /leads/:id/convert`, returning `{ opportunity, lead, timeline }`. It locks the lead row, re-checks permission, refuses archived/converted leads (`409 lead_archived` / `409 lead_converted`), creates the opportunity in the default pipeline’s first stage with the lead owner and org currency, moves notes and activities to the new opportunity, and marks the lead converted in one transaction.
+- 010 adds migration `008_notes_activities.sql` with polymorphic `notes` (`body`, author) and `activities` (`activity_type` enum: call/email/meeting/task, subject, notes, `due_at`, `completed_at`, nullable `recurrence`) tables. Issue `011` builds the activity API/UI on this schema.
+- 010 default lead lists now exclude `converted` unless `status=converted` is requested; the list label reads “Active statuses”. Conversion UI on lead detail opens an inline confirmation and redirects to the new deal so value can be set there.
+- 010 conversion title is `Company — First Last`, or `First Last` when no company is present.

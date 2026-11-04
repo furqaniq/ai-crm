@@ -86,6 +86,11 @@ export class LeadsController {
     return this.leads.update(actor(request), id, body ?? {});
   }
 
+  @Post(':id/convert')
+  convert(@Req() request: AuthedRequest, @Param('id') id: string) {
+    return this.leads.convert(actor(request), id);
+  }
+
   @Post(':id/enrich')
   @HttpCode(200)
   enrich(@Req() request: AuthedRequest, @Param('id') id: string) {

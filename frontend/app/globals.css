@@ -1586,3 +1586,21 @@ a { color: var(--cobalt); text-underline-offset: 2px; }
   .opp-create { padding-left: 16px; padding-right: 16px; }
   .opp-stage-field { max-width: none; }
 }
+
+.convert-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 22px;
+  padding: 18px 22px;
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--signal);
+  background: var(--white);
+}
+.convert-panel p { margin: 4px 0 0; max-width: 620px; color: var(--muted); font-size: 13.5px; }
+.convert-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+@media (max-width: 680px) {
+  .convert-panel { align-items: flex-start; flex-direction: column; }
+  .convert-actions { width: 100%; }
+}

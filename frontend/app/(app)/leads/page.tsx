@@ -147,7 +147,7 @@ export default function LeadsPage() {
             setStatus(event.target.value);
           }}
         >
-          <option value="">All statuses</option>
+          <option value="">Active statuses</option>
           <option value="new">New</option>
           <option value="contacted">Contacted</option>
           <option value="qualified">Qualified</option>

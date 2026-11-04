@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { ApiError, ErrorFields } from '../common/api-error';
 import { DatabaseService } from '../database/database.service';
+import { OpportunitiesService } from '../opportunities/opportunities.service';
 import { Actor, authorize, canViewRecord } from '../policy/policy';
 import { LeadScoreResult, scoreLead } from '../scoring/lead-scoring';
+import { SettingsService } from '../settings/settings.service';
 
 export interface LeadOwner {
   id: string;
@@ -114,7 +116,11 @@ export class LeadsService {
     { count: number; resetAt: number }
   >();
 
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly settings: SettingsService,
+    private readonly opportunities: OpportunitiesService,
+  ) {}
 
   async list(actor: Actor, query: Record<string, unknown>) {
     const conditions: string[] = ['l.archived_at IS NULL'];
@@ -129,6 +135,8 @@ export class LeadsService {
         values.push(status);
         conditions.push(`l.status = $${values.length}`);
       }
+    } else {
+      conditions.push("l.status <> 'converted'");
     }
 
     const source = one(query.source);
@@ -444,6 +452,137 @@ export class LeadsService {
     );
 
     return this.detail(actor, id);
+  }
+
+  async convert(actor: Actor, id: string) {
+    const currency = (await this.settings.get()).currency;
+
+    const converted = await this.db.transaction(async (client) => {
+      if (!UUID.test(id)) {
+        throw notFound();
+      }
+
+      const leadResult = await client.query<LeadRow>(
+        'SELECT * FROM leads WHERE id = $1 FOR UPDATE',
+        [id],
+      );
+      const row = leadResult.rows[0];
+
+      if (
+        !row ||
+        !canViewRecord(actor, { type: 'lead', ownerId: row.owner_id }) ||
+        !authorize(actor, 'update', { type: 'lead', ownerId: row.owner_id })
+      ) {
+        throw notFound();
+      }
+
+      if (row.status === 'converted') {
+        throw new ApiError(
+          409,
+          'lead_converted',
+          'This lead has already been converted',
+        );
+      }
+
+      if (row.archived_at) {
+        throw new ApiError(
+          409,
+          'lead_archived',
+          'Archived leads cannot be converted',
+        );
+      }
+
+      const linked = await client.query(
+        'SELECT 1 FROM opportunities WHERE lead_id = $1 LIMIT 1',
+        [id],
+      );
+
+      if (linked.rowCount) {
+        throw new ApiError(
+          409,
+          'lead_converted',
+          'This lead has already been converted',
+        );
+      }
+
+      const stageResult = await client.query<{
+        id: string;
+        pipeline_id: string;
+        probability: number;
+      }>(
+        `SELECT s.id, s.pipeline_id, s.probability
+         FROM stages s
+         JOIN pipelines p ON p.id = s.pipeline_id
+         WHERE p.is_default = true
+         ORDER BY s.position ASC
+         LIMIT 1`,
+      );
+      const stage = stageResult.rows[0];
+
+      if (!stage) {
+        throw new ApiError(
+          409,
+          'pipeline_required',
+          'Create a pipeline with at least one stage before converting leads',
+        );
+      }
+
+      const company = row.company?.trim();
+      const title = company
+        ? `${company} — ${row.first_name} ${row.last_name}`
+        : `${row.first_name} ${row.last_name}`;
+
+      const opportunity = await client.query<{ id: string }>(
+        `INSERT INTO opportunities (
+           lead_id, pipeline_id, stage_id, title, value, currency,
+           probability, owner_id
+         )
+         VALUES ($1, $2, $3, $4, 0, $5, $6, $7)
+         RETURNING id`,
+        [
+          id,
+          stage.pipeline_id,
+          stage.id,
+          title,
+          currency,
+          stage.probability,
+          row.owner_id,
+        ],
+      );
+      const opportunityId = opportunity.rows[0].id;
+
+      await client.query(
+        `UPDATE activities
+         SET related_type = 'opportunity', related_id = $2, updated_at = now()
+         WHERE related_type = 'lead' AND related_id = $1`,
+        [id, opportunityId],
+      );
+      await client.query(
+        `UPDATE notes
+         SET related_type = 'opportunity', related_id = $2, updated_at = now()
+         WHERE related_type = 'lead' AND related_id = $1`,
+        [id, opportunityId],
+      );
+      await client.query(
+        `UPDATE leads
+         SET status = 'converted', updated_at = now()
+         WHERE id = $1`,
+        [id],
+      );
+
+      return opportunityId;
+    });
+
+    const [opportunity, lead] = await Promise.all([
+      this.opportunities.detail(actor, converted),
+      this.detail(actor, id),
+    ]);
+
+    return {
+      opportunity: opportunity.opportunity,
+      lead: lead.lead,
+      timeline: lead.timeline,
+    };
   }
 
   async score(actor: Actor, id: string) {

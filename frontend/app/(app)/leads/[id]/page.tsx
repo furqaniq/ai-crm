@@ -85,6 +85,8 @@ export default function LeadDetailPage() {
   const [enriching, setEnriching] = useState(false);
   const [enrichError, setEnrichError] = useState<string | null>(null);
   const [accepting, setAccepting] = useState<string | null>(null);
+  const [convertOpen, setConvertOpen] = useState(false);
+  const [converting, setConverting] = useState(false);
 
   useEffect(() => {
     if (!id) {
@@ -248,6 +250,26 @@ export default function LeadDetailPage() {
     );
   }
 
+  async function convert() {
+    if (!id) return;
+    setConverting(true);
+    setError(null);
+    setNotice(null);
+
+    const response = await apiFetch(`/leads/${id}/convert`, {
+      method: 'POST',
+    });
+
+    if (!response.ok) {
+      setError(await responseError(response));
+      setConverting(false);
+      return;
+    }
+
+    const data = await response.json();
+    router.push(`/pipelines/opportunities/${data.opportunity.id}`);
+  }
+
   async function archive() {
     if (!id) return;
     setBusy(true);
@@ -316,6 +338,16 @@ export default function LeadDetailPage() {
             <Link href="/leads" className="sec-link">
               Back to leads
             </Link>
+            {!lead.archived_at && lead.status !== 'converted' && (
+              <button
+                type="button"
+                className="btn btn--sm"
+                disabled={busy || converting}
+                onClick={() => setConvertOpen(true)}
+              >
+                Convert to opportunity
+              </button>
+            )}
             {!lead.archived_at && (
               <button
                 type="button"
@@ -353,6 +385,37 @@ export default function LeadDetailPage() {
           <p className="notice" role="status">
             Archived on {formatDate(lead.archived_at)}.
           </p>
+        )}
+
+        {convertOpen && !lead.archived_at && lead.status !== 'converted' && (
+          <div className="convert-panel">
+            <div>
+              <div className="meta-label">Convert to opportunity</div>
+              <p>
+                Creates an open deal in the default pipeline’s first stage with
+                this lead attached. The owner and history carry over; set the
+                deal value next.
+              </p>
+            </div>
+            <div className="convert-actions">
+              <button
+                type="button"
+                className="btn btn--sm"
+                disabled={converting}
+                onClick={() => void convert()}
+              >
+                {converting ? 'Converting…' : 'Convert lead'}
+              </button>
+              <button
+                type="button"
+                className="btn btn--sm btn--ghost"
+                disabled={converting}
+                onClick={() => setConvertOpen(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
         )}
 
         <dl className="meta-grid">
