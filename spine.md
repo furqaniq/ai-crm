@@ -31,7 +31,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 013 | Availability engine | AFK | 012 | `done` | `feat(013)` |
 | 014 | Public booking link | AFK | 012, 013 | `done` | `feat(014)` |
 | 015 | Dashboard | AFK | 009, 011, 012 | `done` | `feat(015)` |
-| 016 | AI insights | AFK | 009, 011 | `todo` | — |
+| 016 | AI insights | AFK | 009, 011 | `done` | `feat(016)` |
 | 017 | AI Agent core | AFK | 004, 009 | `todo` | — |
 | 018 | Agent capabilities | AFK | 017 | `todo` | — |
 | 019 | Agent writes + confirmation | AFK | 017, 009 | `todo` | — |
@@ -129,6 +129,12 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 015 | `7d` and `30d` recompute the selected window and unknown ranges return a `validation_error` | green |
 | 2026-11-04 | 015 | Rep dashboards exclude another rep’s records; managers/admins retain team-wide scope | green |
 | 2026-11-04 | 015 | UI smoke: five KPI cards, default-pipeline funnel, latest changes, range refetch, and manual refresh after creating a lead | green |
+| 2026-11-04 | 016 | Pure rules derive unassigned leads, stale open deals (>14 days no activity), high-value no-touch deals (≥ median, >7 days), and deals stuck above their stage average | green |
+| 2026-11-04 | 016 | Rule strength resolves to one insight per record, with stale escalating to critical after 30 days and high-value no-touch critical | green |
+| 2026-11-04 | 016 | Insights are cached by batch, returned critical → warning → info and newest related activity first, and reps see only their own records | green |
+| 2026-11-04 | 016 | Refreshing after a new activity removes the resolved stale insight; the dashboard summary includes the same cached panel | green |
+| 2026-11-04 | 016 | Managers/admins see unassigned-lead insights; reps do not see unowned leads | green |
+| 2026-11-04 | 016 | UI smoke: severity-colored insights panel, direct record links, and dashboard reload refreshing the priorities | green |
 
 ## Completion log
 
@@ -151,6 +157,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 013 | Availability: pure slot engine + conflict detection, availability endpoint, transactional revalidation with per-owner advisory locks, slot chips in the booking UI | `feat(013)` |
 | 2026-11-04 | 014 | Public booking: per-owner token/link, public config + availability, prospect validation and public bookings, IP rate limit, standalone `/book/:token` UI, share/copy link in bookings | `feat(014)` |
 | 2026-11-04 | 015 | Dashboard: live KPI cards, default-pipeline value funnel, recent change feed, 7d/30d/quarter/year range filter, manual refresh, role-scoped aggregation | `feat(015)` |
+| 2026-11-04 | 016 | AI insights: pure stale/stuck/high-value/unassigned rules, cached `ai_insights` batches, severity-ordered API + refresh, dashboard priorities panel | `feat(016)` |
 
 ## Notes
 
@@ -224,3 +231,8 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 015 funnel = the default pipeline’s stages in position order with open deal count and raw open value per stage. If no default pipeline exists, the funnel is empty.
 - 015 recent activity merges lead, opportunity, booking, and activity changes whose latest timestamp falls in range, with created/updated/archived/won/lost/cancelled/completed/no-show actions and links back to the record. Archived leads are included as changes but excluded from lead KPIs.
 - 015 ranges use the org timezone: `7d`/`30d` include today plus the prior 6/29 calendar days, `quarter` starts at the current calendar quarter, and `year` starts January 1. Managers/admins aggregate team-wide; reps are scoped to their own records.
+- 016 adds migration `011_ai_insights.sql`: `insight_severity` (`info | warning | critical`), `ai_insights` identity (`type`, `related_type`, `related_id`), message, `related_at`, `batch_id`, `generated_at`, `created_at`, and a unique insight index.
+- 016 rules are pure in `backend/src/insights/rules.ts`: unassigned lead = active lead with no owner; stale deal = open opportunity with no linked activity for >14 days (critical after 30); high-value no-touch = open opportunity at/above the scoped median with no activity for >7 days; deal stuck = open opportunity in a stage > the scoped stage average and >2 days. `last activity` falls back to opportunity creation.
+- 016 resolves overlaps by keeping the strongest insight per related record (critical before warning, then high-value > stale > stuck > unassigned). Messages include names, values, ages, and stage averages.
+- 016 `GET /insights` regenerates from live records, upserts the current batch into `ai_insights` without deleting history, and returns `{ items, generated_at }` ordered critical → warning → info then `related_at` descending. `POST /insights/refresh` is the explicit refresh action; both are authenticated and role-scoped (managers/admins team-wide, reps owned records).
+- 016 `ai_insights` is a cache only; stale rows from older batches remain but are excluded by `batch_id`. The dashboard summary now also returns `insights`, and its panel renders severity marks, messages, and links to the related lead/deal.

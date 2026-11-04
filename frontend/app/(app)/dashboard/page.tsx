@@ -17,6 +17,17 @@ interface DashboardStage {
   value: number;
 }
 
+interface Insight {
+  id: string;
+  type: string;
+  message: string;
+  severity: 'info' | 'warning' | 'critical';
+  related_type: string;
+  related_id: string;
+  related_at: string;
+  generated_at: string;
+}
+
 interface FeedItem {
   id: string;
   type: 'lead' | 'opportunity' | 'booking' | 'activity';
@@ -44,6 +55,7 @@ interface DashboardSummary {
     stages: DashboardStage[];
   };
   recent_activity: FeedItem[];
+  insights: Insight[];
 }
 
 const RANGES = [
@@ -58,6 +70,12 @@ const TYPE_LABELS: Record<string, string> = {
   opportunity: 'Deal',
   booking: 'Booking',
   activity: 'Activity',
+};
+
+const SEVERITY_LABELS: Record<string, string> = {
+  critical: 'Critical',
+  warning: 'Warning',
+  info: 'Info',
 };
 
 const ACTION_LABELS: Record<string, string> = {
@@ -260,6 +278,49 @@ export default function DashboardPage() {
               )}
             </section>
 
+            <section className="panel" aria-labelledby="insights-title">
+              <div className="panel-head">
+                <h2 className="panel-title" id="insights-title">
+                  What the agent found
+                </h2>
+                <span className="panel-meta">
+                  {summary.insights.length} priorities
+                </span>
+              </div>
+
+              {summary.insights.length > 0 ? (
+                <div className="insights">
+                  {summary.insights.map((insight) => (
+                    <div className="insight" key={insight.id}>
+                      <span
+                        className={`insight-mark insight-mark--${insight.severity}`}
+                        aria-hidden="true"
+                      />
+                      <div>
+                        <span className={`insight-severity insight-severity--${insight.severity}`}>
+                          {SEVERITY_LABELS[insight.severity] ?? insight.severity}
+                        </span>
+                        <p className="insight-text">{insight.message}</p>
+                        <Link
+                          href={insightHref(insight)}
+                          className="insight-action"
+                        >
+                          {insight.related_type === 'lead'
+                            ? 'Open lead'
+                            : 'Open deal'}
+                        </Link>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="dash-empty">
+                  <strong>Nothing needs attention.</strong>
+                  <span>New risks will appear here as records age.</span>
+                </div>
+              )}
+            </section>
+
             <section className="panel" aria-labelledby="activity-title">
               <div className="panel-head">
                 <h2 className="panel-title" id="activity-title">
@@ -318,6 +379,14 @@ export default function DashboardPage() {
 
 function formatRate(value: number): string {
   return `${Number.isInteger(value) ? value.toFixed(0) : value.toFixed(1)}%`;
+}
+
+function insightHref(insight: Insight): string {
+  if (insight.related_type === 'opportunity') {
+    return `/pipelines/opportunities/${insight.related_id}`;
+  }
+
+  return `/leads/${insight.related_id}`;
 }
 
 function feedHref(item: FeedItem): string {

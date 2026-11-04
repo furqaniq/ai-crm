@@ -8,6 +8,7 @@ import { ErrorEnvelopeFilter } from './common/error-envelope.filter';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { DatabaseModule } from './database/database.module';
 import { HealthController } from './health/health.controller';
+import { InsightsModule } from './insights/insights.module';
 import { LeadsModule } from './leads/leads.module';
 import { OpportunitiesModule } from './opportunities/opportunities.module';
 import { PipelinesModule } from './pipelines/pipelines.module';
@@ -26,6 +27,7 @@ import { UsersModule } from './users/users.module';
     BookingsModule,
     OpportunitiesModule,
     DashboardModule,
+    InsightsModule,
   ],
   controllers: [HealthController],
   providers: [
