@@ -970,3 +970,82 @@ a { color: var(--cobalt); text-underline-offset: 2px; }
 @media (max-width: 860px) {
   .empty { margin: 0 16px 22px; }
 }
+
+/* ---------- settings ---------- */
+
+.notice {
+  margin: 16px 28px 0;
+  border: 1px solid var(--rule);
+  background: var(--white);
+  padding: 10px 14px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.notice--ok { border-color: var(--won); color: var(--won); }
+.notice--error { border-color: var(--signal); color: var(--signal-ink); }
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-bottom: 1px solid var(--rule);
+}
+.settings-panel { padding: 4px 28px 26px; min-width: 0; }
+.settings-grid .settings-panel + .settings-panel {
+  border-left: 1px solid var(--rule);
+}
+.settings-form { display: grid; gap: 16px; max-width: 720px; }
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+}
+.form-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+.field select {
+  font: inherit;
+  font-size: 14.5px;
+  padding: 10px 12px;
+  height: auto;
+  width: 100%;
+  border: 1px solid var(--rule);
+  background: var(--white);
+  color: var(--ink);
+  border-radius: 0;
+}
+.field select:hover { border-color: var(--ink); }
+.field input:disabled,
+.field select:disabled {
+  background: var(--paper);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.field input[type="time"] { min-height: 43px; }
+
+.day-checks { display: flex; flex-wrap: wrap; gap: 6px; }
+.day-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--rule);
+  background: var(--white);
+  padding: 7px 9px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.day-check input { accent-color: var(--ink); width: 14px; height: 14px; }
+.day-check:has(input:disabled) { cursor: not-allowed; color: var(--muted); }
+
+.table-actions { display: flex; gap: 8px; }
+.lead-table .select { height: 30px; padding: 0 6px; font-size: 12.5px; width: auto; }
+
+@media (max-width: 860px) {
+  .notice { margin: 14px 16px 0; }
+  .settings-grid { grid-template-columns: 1fr; }
+  .settings-panel { padding-left: 16px; padding-right: 16px; }
+  .settings-grid .settings-panel + .settings-panel {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+    padding-top: 20px;
+  }
+}

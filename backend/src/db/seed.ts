@@ -12,6 +12,16 @@ const DEMO_USERS = [
   { email: 'rep@demo.com', name: 'Demo Sales Rep', role: 'rep' },
 ] as const;
 
+const DEFAULT_SETTINGS: [string, unknown][] = [
+  ['org_name', 'Relay'],
+  ['timezone', 'UTC'],
+  ['currency', 'USD'],
+  [
+    'working_hours',
+    { days: [1, 2, 3, 4, 5], start: '09:00', end: '17:00' },
+  ],
+];
+
 export async function runSeed(pool: Pool): Promise<void> {
   const passwordHash = await hash(DEMO_PASSWORD, {
     algorithm: Algorithm.Argon2id,
@@ -23,6 +33,15 @@ export async function runSeed(pool: Pool): Promise<void> {
        VALUES ($1, $2, $3, $4)
        ON CONFLICT (email) DO NOTHING`,
       [user.email, passwordHash, user.name, user.role],
+    );
+  }
+
+  for (const [key, value] of DEFAULT_SETTINGS) {
+    await pool.query(
+      `INSERT INTO settings (key, value)
+       VALUES ($1, $2::jsonb)
+       ON CONFLICT (key) DO NOTHING`,
+      [key, JSON.stringify(value)],
     );
   }
 }

@@ -18,7 +18,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 |---|-------|------|-----------|--------|--------|
 | 001 | Bootable stack | AFK | — | `done` | `feat(001)` |
 | 002 | Auth + shell | AFK | 001 | `done` | `feat(002)` |
-| 003 | RBAC + users + settings | AFK | 002 | `todo` | — |
+| 003 | RBAC + users + settings | AFK | 002 | `done` | `feat(003)` |
 | 004 | Leads CRUD | AFK | 003 | `todo` | — |
 | 005 | Lead capture + duplicates | AFK | 004 | `todo` | — |
 | 006 | Lead scoring | AFK | 004 | `todo` | — |
@@ -60,6 +60,13 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 002 | Logout clears the refresh cookie | green |
 | 2026-11-04 | 002 | Login rate limit blocks the 6th attempt in a minute | green |
 | 2026-11-04 | 002 | UI smoke: redirect, login, reload persistence, active nav, logout | green |
+| 2026-11-04 | 003 | Policy matrix yields the intended allow/deny per role/action/resource | green |
+| 2026-11-04 | 003 | Admin creates, promotes, and deactivates users; password hashes never returned | green |
+| 2026-11-04 | 003 | Non-admins are refused user and settings mutations at the API boundary | green |
+| 2026-11-04 | 003 | Self-deactivation and last-admin removal are refused | green |
+| 2026-11-04 | 003 | Settings defaults persist; every role reads, only admins write | green |
+| 2026-11-04 | 003 | Profile name/password updates persist and require the current password | green |
+| 2026-11-04 | 003 | UI smoke: admin manages people/settings; rep sees read-only org and no People | green |
 
 ## Completion log
 
@@ -69,6 +76,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 |------|-------|---------|---------------|
 | 2026-11-04 | 001 | Bootable stack: compose (frontend, backend, Postgres 16), startup migrations + idempotent seed, `/health`, README, `.env.example` | `feat(001)` |
 | 2026-11-04 | 002 | Auth + shell: login/refresh/me/logout, Argon2id, rate limit, protected shell with five module placeholders | `feat(002)` |
+| 2026-11-04 | 003 | RBAC + users + settings: policy module enforced by a guard, admin user management with guardrails, org settings, self-service profile, Settings UI | `feat(003)` |
 
 ## Notes
 
@@ -80,3 +88,6 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 002 auth: access JWT held in memory, refresh JWT in an httpOnly `SameSite=Lax` cookie; the frontend proxies `/api` to the backend via Next rewrites so the cookie is first-party.
 - 002 login is rate limited to 5 attempts/min per email + IP (in-memory).
 - UI must use the Relay design from `ui-samples/`: `app.css` tokens/classes (paper/ink/signal, Archivo, hairline structure), the split login gate, and the rail shell. The frontend imports a copy of that stylesheet as `app/globals.css`; do not invent a separate visual system.
+- 003 policy lives in `backend/src/policy/policy.ts` (`authorize(actor, action, resource)`), enforced by `PolicyGuard` + `@RequirePolicy`. Profile self-service uses the `profile` resource; user administration uses `user`.
+- 003 `working_hours` is stored as `{ days: [1-7], start: 'HH:MM', end: 'HH:MM' }` (ISO weekdays). Readable by every role, writable by admins only.
+- 003 last-admin guard covers both deactivation and demotion away from `admin`; self-deactivation is refused separately.
