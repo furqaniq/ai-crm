@@ -8,7 +8,7 @@ export interface InteractionInput {
   response: unknown;
   action: string | null;
   relatedType: string;
-  relatedId: string;
+  relatedId: string | null;
 }
 
 @Injectable()

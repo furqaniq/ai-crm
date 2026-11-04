@@ -32,7 +32,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 014 | Public booking link | AFK | 012, 013 | `done` | `feat(014)` |
 | 015 | Dashboard | AFK | 009, 011, 012 | `done` | `feat(015)` |
 | 016 | AI insights | AFK | 009, 011 | `done` | `feat(016)` |
-| 017 | AI Agent core | AFK | 004, 009 | `todo` | — |
+| 017 | AI Agent core | AFK | 004, 009 | `done` | `feat(017)` |
 | 018 | Agent capabilities | AFK | 017 | `todo` | — |
 | 019 | Agent writes + confirmation | AFK | 017, 009 | `todo` | — |
 | 020 | Composer slash commands | AFK | 017, 018, 019 | `todo` | — |
@@ -135,6 +135,12 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 016 | Refreshing after a new activity removes the resolved stale insight; the dashboard summary includes the same cached panel | green |
 | 2026-11-04 | 016 | Managers/admins see unassigned-lead insights; reps do not see unowned leads | green |
 | 2026-11-04 | 016 | UI smoke: severity-colored insights panel, direct record links, and dashboard reload refreshing the priorities | green |
+| 2026-11-04 | 017 | Provider-agnostic OpenAI-compatible client streams assistant deltas from env-configured base URL/model/key | green |
+| 2026-11-04 | 017 | SSE chat endpoint emits start, tool_call, delta, done, and error events using the response stream | green |
+| 2026-11-04 | 017 | Four read-only CRM tools execute automatically, are actor-scoped, cap at 20 records, and inject grounded data into the answer prompt | green |
+| 2026-11-04 | 017 | Mocked-LLM tests prove read answers change no CRM records and every success/failure writes `ai_interactions` | green |
+| 2026-11-04 | 017 | Conversation history is client-held, validated, and sent with each chat request | green |
+| 2026-11-04 | 017 | UI smoke: prompt sends over SSE, text streams into the thread, grounded reads list 20 records, and the interaction id appears | green |
 
 ## Completion log
 
@@ -158,6 +164,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 014 | Public booking: per-owner token/link, public config + availability, prospect validation and public bookings, IP rate limit, standalone `/book/:token` UI, share/copy link in bookings | `feat(014)` |
 | 2026-11-04 | 015 | Dashboard: live KPI cards, default-pipeline value funnel, recent change feed, 7d/30d/quarter/year range filter, manual refresh, role-scoped aggregation | `feat(015)` |
 | 2026-11-04 | 016 | AI insights: pure stale/stuck/high-value/unassigned rules, cached `ai_insights` batches, severity-ordered API + refresh, dashboard priorities panel | `feat(016)` |
+| 2026-11-04 | 017 | AI Agent core: streaming OpenAI-compatible client, SSE chat endpoint, read-only CRM tools with grounding, conversation history, interaction logging, prompt UI + read trace | `feat(017)` |
 
 ## Notes
 
@@ -236,3 +243,9 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 016 resolves overlaps by keeping the strongest insight per related record (critical before warning, then high-value > stale > stuck > unassigned). Messages include names, values, ages, and stage averages.
 - 016 `GET /insights` regenerates from live records, upserts the current batch into `ai_insights` without deleting history, and returns `{ items, generated_at }` ordered critical → warning → info then `related_at` descending. `POST /insights/refresh` is the explicit refresh action; both are authenticated and role-scoped (managers/admins team-wide, reps owned records).
 - 016 `ai_insights` is a cache only; stale rows from older batches remain but are excluded by `batch_id`. The dashboard summary now also returns `insights`, and its panel renders severity marks, messages, and links to the related lead/deal.
+- 017 extends the LLM contract: `complete()` keeps JSON mode for enrichment/planning, and `LlmStreamingClient.stream()` consumes OpenAI-compatible `data:` SSE deltas. Base URL, model, and key come from `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_API_KEY`; defaults remain local/free.
+- 017 `POST /agent/chat` takes `{ message, history }` where history is client-held user/assistant turns (last 20, each ≤4,000 chars). It validates before opening the stream, then sends SSE events: `start`, `tool_call`, `delta`, `done`, `error`. `done` carries the interaction id, final text, and public tool trace.
+- 017 read tools (`list_leads`, `get_lead`, `list_opportunities`, `get_opportunity`) share a contract with name, JSON input schema, `read_only: true`, and `execute(actor)`. Lists are actor-scoped, capped at 20, and enriched with `last_activity_at`. Max 3 tool calls and a 12k-character result budget ground the final prompt.
+- 017 tool selection asks the LLM for JSON `tool_calls`; malformed/empty plans fall back to lead/deal keyword reads. Tool failures are reported in the `tool_call` event without mutating data. The final answer prompt is instructed to use only tool data and never claim writes.
+- 017 logs every chat as `ai_interactions` (`kind='agent_chat'`, `related_type='agent'`, prompt, final text or error, `answered`/`failed`). LLM failures stream a friendly `error` event and log `llm_unavailable`; no CRM writes are possible in this slice.
+- 017 UI replaces the Agent placeholder with a streaming conversation, prompt box, suggestion chips, new-chat reset, grounded-read trace, session status, and last interaction id. The page is client-held history and uses the authenticated `/api` proxy for SSE.
