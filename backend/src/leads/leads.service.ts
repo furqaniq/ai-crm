@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ApiError, ErrorFields } from '../common/api-error';
 import { DatabaseService } from '../database/database.service';
 import { Actor, authorize, canViewRecord } from '../policy/policy';
+import { LeadScoreResult, scoreLead } from '../scoring/lead-scoring';
 
 export interface LeadOwner {
   id: string;
@@ -396,6 +397,8 @@ export class LeadsService {
       values,
     );
 
+    await this.scoreAndPersist(id);
+
     return this.detail(actor, id);
   }
 
@@ -418,6 +421,77 @@ export class LeadsService {
     );
 
     return this.detail(actor, id);
+  }
+
+  async score(actor: Actor, id: string) {
+    const row = await this.findRow(id);
+
+    if (!row || !canViewRecord(actor, { type: 'lead', ownerId: row.owner_id })) {
+      throw notFound();
+    }
+
+    const result = await this.scoreAndPersist(id);
+    const full = await this.findRow(id);
+
+    if (!full) {
+      throw notFound();
+    }
+
+    return { score: result, lead: toLead(full) };
+  }
+
+  private async scoreAndPersist(id: string): Promise<LeadScoreResult> {
+    const row = await this.findRow(id);
+
+    if (!row) {
+      throw notFound();
+    }
+
+    const activity = await this.activitySummary(id);
+    const result = scoreLead({
+      lead: {
+        company: row.company,
+        email: row.email,
+        phone: row.phone,
+        source: row.source,
+        status: row.status,
+        tags: row.tags,
+        notes: row.notes,
+      },
+      activity,
+      now: new Date(),
+    });
+
+    await this.db.query('UPDATE leads SET score = $1 WHERE id = $2', [
+      result.value,
+      id,
+    ]);
+
+    return result;
+  }
+
+  private async activitySummary(
+    id: string,
+  ): Promise<{ count: number; last_at: Date | null }> {
+    const table = await this.db.query<{ table: string | null }>(
+      "SELECT to_regclass('public.activities') AS table",
+    );
+
+    if (!table.rows[0].table) {
+      return { count: 0, last_at: null };
+    }
+
+    const result = await this.db.query<{
+      count: number;
+      last_at: Date | null;
+    }>(
+      `SELECT count(*)::int AS count, max(created_at) AS last_at
+       FROM activities
+       WHERE related_type = 'lead' AND related_id = $1`,
+      [id],
+    );
+
+    return result.rows[0];
   }
 
   async remove(actor: Actor, id: string): Promise<{ ok: true }> {
@@ -550,6 +624,9 @@ export class LeadsService {
     }
 
     const row = await this.insert(payload);
+
+    await this.scoreAndPersist(row.id);
+
     const full = await this.findRow(row.id);
 
     if (!full) {

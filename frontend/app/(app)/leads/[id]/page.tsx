@@ -46,6 +46,12 @@ interface TimelineEvent {
   at: string;
 }
 
+interface ScoreResult {
+  value: number;
+  band: string;
+  reasons: string[];
+}
+
 export default function LeadDetailPage() {
   const { user } = useAuth();
   const router = useRouter();
@@ -59,6 +65,8 @@ export default function LeadDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [scoreInfo, setScoreInfo] = useState<ScoreResult | null>(null);
+  const [scoring, setScoring] = useState(false);
 
   useEffect(() => {
     if (!id) {
@@ -67,29 +75,43 @@ export default function LeadDetailPage() {
 
     let cancelled = false;
 
-    Promise.all([apiFetch(`/leads/${id}`), apiFetch('/leads/owners')])
-      .then(async ([detail, ownerList]) => {
+    async function load() {
+      try {
+        const detail = await apiFetch(`/leads/${id}`);
+
         if (!detail.ok) {
           throw new Error(await responseError(detail));
         }
+
         const data = await detail.json();
+        const [ownerList, scoreResponse] = await Promise.all([
+          apiFetch('/leads/owners'),
+          apiFetch(`/leads/${id}/score`, { method: 'POST' }),
+        ]);
         const ownerData = ownerList.ok ? await ownerList.json() : { items: [] };
+        const scoreData = scoreResponse.ok ? await scoreResponse.json() : null;
+
         if (!cancelled) {
           setLead(data.lead as LeadDetail);
           setTimeline(data.timeline as TimelineEvent[]);
           setOwners(ownerData.items as OwnerOption[]);
+          if (scoreData) {
+            setScoreInfo(scoreData.score as ScoreResult);
+            setLead(scoreData.lead as LeadDetail);
+          }
         }
-      })
-      .catch((caught: unknown) => {
+      } catch (caught) {
         if (!cancelled) {
           setError(caught instanceof Error ? caught.message : 'Unable to load lead');
         }
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) {
           setLoading(false);
         }
-      });
+      }
+    }
+
+    void load();
 
     return () => {
       cancelled = true;
@@ -114,9 +136,32 @@ export default function LeadDetailPage() {
       setLead(data.lead as LeadDetail);
       setTimeline(data.timeline as TimelineEvent[]);
       setNotice('Lead saved.');
+      const scoreResponse = await apiFetch(`/leads/${id}/score`, {
+        method: 'POST',
+      });
+      if (scoreResponse.ok) {
+        const scoreData = await scoreResponse.json();
+        setScoreInfo(scoreData.score as ScoreResult);
+        setLead(scoreData.lead as LeadDetail);
+      }
     }
 
     setBusy(false);
+  }
+
+  async function recomputeScore() {
+    if (!id) return;
+    setScoring(true);
+
+    const response = await apiFetch(`/leads/${id}/score`, { method: 'POST' });
+
+    if (response.ok) {
+      const data = await response.json();
+      setScoreInfo(data.score as ScoreResult);
+      setLead(data.lead as LeadDetail);
+    }
+
+    setScoring(false);
   }
 
   async function archive() {
@@ -268,7 +313,14 @@ export default function LeadDetailPage() {
           </div>
           <div>
             <dt className="meta-label">Score</dt>
-            <dd className="meta-value mono">{lead.score ?? '—'}</dd>
+            <dd className="meta-value">
+              <span className="mono">{scoreInfo?.value ?? lead.score ?? '—'}</span>
+              {scoreInfo && (
+                <span className={`score-band score-band--${scoreInfo.band}`}>
+                  {scoreInfo.band}
+                </span>
+              )}
+            </dd>
           </div>
           <div>
             <dt className="meta-label">Created</dt>
@@ -297,6 +349,53 @@ export default function LeadDetailPage() {
             <div className="meta-label">Notes</div>
             <p>{lead.notes}</p>
           </div>
+        )}
+      </section>
+
+      <section className="sec">
+        <div className="sec-head">
+          <h2>Lead score</h2>
+          <div className="sec-tools">
+            <span className="sec-note">Deterministic rubric</span>
+            <button
+              type="button"
+              className="btn btn--sm btn--ghost"
+              disabled={scoring}
+              onClick={() => void recomputeScore()}
+            >
+              {scoring ? 'Scoring…' : 'Recompute'}
+            </button>
+          </div>
+        </div>
+
+        {scoreInfo ? (
+          <div className="score-panel">
+            <div className="score-head">
+              <span className="score-big mono">{scoreInfo.value}</span>
+              <div className="score-meta">
+                <span className={`status score-band--${scoreInfo.band}`}>
+                  {scoreInfo.band}
+                </span>
+                <span className="ticks" aria-hidden="true">
+                  {[0, 1, 2, 3, 4].map((index) => (
+                    <i
+                      key={index}
+                      className={`${index < Math.ceil(scoreInfo.value / 20) ? 'on' : ''} ${
+                        scoreInfo.band === 'hot' ? 'hot' : ''
+                      }`}
+                    />
+                  ))}
+                </span>
+              </div>
+            </div>
+            <ol className="score-reasons">
+              {scoreInfo.reasons.map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ol>
+          </div>
+        ) : (
+          <div className="empty">Score is unavailable for this lead.</div>
         )}
       </section>
 

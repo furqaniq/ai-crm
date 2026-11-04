@@ -19,6 +19,7 @@ describe('leads', () => {
 
   const token = `t${Date.now()}`;
   const search = `lead${token}`;
+  const suffix = String(Date.now()).slice(-4);
 
   beforeAll(async () => {
     const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -67,7 +68,7 @@ describe('leads', () => {
         last_name: `Lovelace${search}`,
         company: 'Analytical Engines',
         email: `ada.${token}@example.com`,
-        phone: '+1 555 0100',
+        phone: `+1 555 09${suffix}`,
         source: 'manual',
         tags: ['VIP', ' enterprise '],
         notes: 'Met at a conference.',
@@ -81,7 +82,7 @@ describe('leads', () => {
       status: 'new',
       owner_id: repId,
       tags: ['vip', 'enterprise'],
-      score: null,
+      score: expect.any(Number),
       archived_at: null,
     });
     expect(response.body.lead.owner).toMatchObject({ id: repId, role: 'rep' });

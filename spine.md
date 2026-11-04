@@ -21,7 +21,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 003 | RBAC + users + settings | AFK | 002 | `done` | `feat(003)` |
 | 004 | Leads CRUD | AFK | 003 | `done` | `feat(004)` |
 | 005 | Lead capture + duplicates | AFK | 004 | `done` | `feat(005)` |
-| 006 | Lead scoring | AFK | 004 | `todo` | — |
+| 006 | Lead scoring | AFK | 004 | `done` | `feat(006)` |
 | 007 | Lead enrichment | AFK | 006 | `todo` | — |
 | 008 | Pipelines + stages | AFK | 002 | `todo` | — |
 | 009 | Opportunities kanban | AFK | 008 | `todo` | — |
@@ -78,6 +78,10 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 005 | Duplicate email/phone warnings return candidates and block creation until confirmed | green |
 | 2026-11-04 | 005 | Duplicate detection applies to REST capture and ignores archived leads | green |
 | 2026-11-04 | 005 | UI smoke: public form, duplicate warning with override, admin list shows source `web` | green |
+| 2026-11-04 | 006 | Pure rubric scores fit/engagement/source/value, bands, and ordered reasons | green |
+| 2026-11-04 | 006 | Scoring endpoint persists the score; create/update rescore automatically | green |
+| 2026-11-04 | 006 | Score visibility follows lead visibility (reps only score their own) | green |
+| 2026-11-04 | 006 | UI smoke: score, band, ticks, explanation, and recompute on lead detail | green |
 
 ## Completion log
 
@@ -90,6 +94,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 003 | RBAC + users + settings: policy module enforced by a guard, admin user management with guardrails, org settings, self-service profile, Settings UI | `feat(003)` |
 | 2026-11-04 | 004 | Leads: CRUD, role-scoped visibility, owner assignment, search/filter/sort/pagination, archive/hard delete, list + create + detail UI with timeline | `feat(004)` |
 | 2026-11-04 | 005 | Lead capture: public `POST /public/leads` + `/capture` page with abuse protection, authenticated `POST /leads/capture`, duplicate email/phone warnings with explicit override | `feat(005)` |
+| 2026-11-04 | 006 | Lead scoring: deterministic pure rubric, quality bands and reasons, persisted on create/update and via `POST /leads/:id/score`, score panel with ticks + explanation in the lead UI | `feat(006)` |
 
 ## Notes
 
@@ -113,3 +118,6 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 005 duplicate matching normalizes email (trim/lowercase) and phone (digits only), excludes archived leads, and returns minimal candidates `{id, first_name, last_name, company}`. The warning response is `200 {duplicate:true,candidates}`; resubmit with `duplicate_confirmed: true` to create.
 - 005 public submissions rate-limit on `X-Forwarded-For` (falling back to `req.ip`) so the Next `/api` proxy does not collapse all clients into one bucket.
 - 005 seed/demo lead list is kept clean by archiving integration-test leads in `afterAll`; archived rows remain in the database.
+- 006 rubric: fit 0–30 (company 8, email 8, phone 7, tags 3, notes 4), engagement 0–30 (≤3d 30, ≤7d 24, ≤14d 16, ≤30d 8), source 0–20 (referral 20, web 16, outbound 12, manual 10, api 8, import 6), value 0–20 (status qualified 6 / converted 4 / contacted 3 plus enterprise 6, vip 5, high-value 5, priority 4). Bands: hot ≥80, warm 60–79, cold 40–59, inactive <40.
+- 006 score is persisted on create/update and on demand without touching `updated_at`, so it does not add timeline noise. Activity recency reads the `activities` table once issue `011` creates it; until then engagement is 0.
+- 006 `POST /leads/:id/score` returns `{ score: { value, band, reasons }, lead }`; the lead detail page calls it on load to show the explanation.

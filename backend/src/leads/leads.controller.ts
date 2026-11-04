@@ -82,6 +82,12 @@ export class LeadsController {
     return this.leads.update(actor(request), id, body ?? {});
   }
 
+  @Post(':id/score')
+  @HttpCode(200)
+  score(@Req() request: AuthedRequest, @Param('id') id: string) {
+    return this.leads.score(actor(request), id);
+  }
+
   @Post(':id/archive')
   @HttpCode(200)
   archive(@Req() request: AuthedRequest, @Param('id') id: string) {

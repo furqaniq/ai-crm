@@ -1113,7 +1113,7 @@ a { color: var(--cobalt); text-underline-offset: 2px; }
   text-transform: uppercase;
   color: var(--muted);
 }
-.meta-value { margin-top: 3px; font-size: 14.5px; }
+.meta-value { margin-top: 3px; font-size: 14.5px; overflow-wrap: anywhere; }
 
 .detail-notes {
   margin: 0 28px 24px;
@@ -1212,4 +1212,40 @@ a { color: var(--cobalt); text-underline-offset: 2px; }
 @media (max-width: 560px) {
   .capture { padding: 20px 12px; }
   .capture-panel { padding: 22px 18px; }
+}
+
+/* ---------- lead score ---------- */
+
+.score-panel { padding: 4px 28px 26px; }
+.score-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.score-big { font-size: 42px; font-weight: 720; line-height: 1; }
+.score-meta { display: flex; align-items: center; gap: 12px; }
+.score-band {
+  margin-left: 8px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border: 1px solid var(--rule);
+}
+.score-band--hot { color: var(--signal-ink); border-color: var(--signal); }
+.score-band--warm { color: var(--ink); }
+.score-band--cold { color: var(--muted); }
+.score-band--inactive { color: var(--muted); }
+.score-reasons {
+  margin: 18px 0 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  font-size: 13.5px;
+}
+.score-reasons li::marker { color: var(--muted); }
+
+@media (max-width: 860px) {
+  .score-panel { padding-left: 16px; padding-right: 16px; }
 }
