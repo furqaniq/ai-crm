@@ -190,6 +190,25 @@ export function hasEnoughArguments(
   return args.length >= command.args.length;
 }
 
+export function cronHint(input: string): string | null {
+  const args = input.replace(/^\/cron(?:\s+|$)/i, '').trim();
+
+  if (!args) {
+    return 'Usage: /cron every Monday at 09:00 review pipeline for "Harborline"';
+  }
+
+  const daily = /\b(daily|every\s+day|each\s+day)\b/i.test(args);
+  const weekly = /\b(?:every|each|weekly(?:\s+on)?)\s+(?:sunday|sun|monday|mon|tuesday|tue|tues|wednesday|wed|thursday|thu|thur|thurs|friday|fri|saturday|sat)\b/i.test(
+    args,
+  );
+
+  if (!daily && !weekly) {
+    return 'Use a daily or weekly cadence, for example “every Monday at 09:00”';
+  }
+
+  return null;
+}
+
 export function commandUsage(command: AiCommand): string {
   return `/${command.name}${command.args
     .map((arg) => ` <${arg}>`)

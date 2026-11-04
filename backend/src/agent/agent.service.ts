@@ -11,11 +11,13 @@ import {
 import { Actor } from '../policy/policy';
 import { AgentToolsService, CrmTool } from './agent-tools';
 import { ProposalEvent } from './agent-proposals.service';
+import { CronIntent, CronService } from './cron.service';
 
 export interface AgentRequest {
   message: string;
   rawMessage: string;
   command: string | null;
+  cron: CronIntent | null;
   history: LlmMessage[];
 }
 
@@ -59,13 +61,14 @@ export class AgentService {
     private readonly tools: AgentToolsService,
     private readonly interactions: AiInteractionsService,
     private readonly commands: AiCommandsService,
+    private readonly cron: CronService,
     @Inject(LLM_CLIENT) private readonly llm: LlmStreamingClient,
   ) {}
 
-  parseRequest(
+  async parseRequest(
     actor: Actor,
     body: Record<string, unknown> | undefined,
-  ): AgentRequest {
+  ): Promise<AgentRequest> {
     const fields: Record<string, string> = {};
     const message =
       typeof body?.message === 'string' ? body.message.trim() : '';
@@ -83,11 +86,20 @@ export class AgentService {
     }
 
     const resolved = this.commands.resolve(actor, message);
+    const cron =
+      resolved?.command === 'cron'
+        ? await this.cron.prepare(
+            actor,
+            message.replace(/^\/cron(?:\s+|$)/i, '').trim(),
+            message,
+          )
+        : null;
 
     return {
       message: resolved?.prompt ?? message,
       rawMessage: message,
       command: resolved?.command || null,
+      cron,
       history,
     };
   }
@@ -104,6 +116,36 @@ export class AgentService {
     });
 
     try {
+      if (request.cron) {
+        const proposal = await this.cron.propose(actor, request.cron);
+        const text = proposalMessage(proposal);
+
+        send('proposal', proposal as unknown as Record<string, unknown>);
+        send('delta', { text });
+
+        const interactionId = await this.interactions.log({
+          actorId: actor.id,
+          kind: 'agent_chat',
+          prompt: request.rawMessage,
+          response: {
+            proposal_id: proposal.id,
+            op: proposal.op,
+            entity: proposal.entity,
+          },
+          action: slashAction(request) ?? 'proposed',
+          relatedType: request.cron.target.entity,
+          relatedId: request.cron.target.id,
+        });
+
+        send('done', {
+          interaction_id: interactionId,
+          text,
+          proposal,
+          tool_calls: [],
+        });
+        return;
+      }
+
       const planned = await this.plan(request);
       const trace: ToolTrace[] = [];
       const proposals: ProposalEvent[] = [];

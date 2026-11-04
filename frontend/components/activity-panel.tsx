@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
+import { recurrenceLabel, ActivityRecurrence } from '@/lib/recurrence';
 import { formatDateTime, responseError } from '@/lib/ui';
 
 interface Activity {
@@ -11,6 +12,7 @@ interface Activity {
   notes: string | null;
   due_at: string | null;
   completed_at: string | null;
+  recurrence: ActivityRecurrence | null;
   owner_id: string | null;
   related_type: string;
   related_id: string;
@@ -141,7 +143,14 @@ export function ActivityPanel({ relatedType, relatedId }: ActivityPanelProps) {
       return;
     }
 
-    setNotice('Activity completed.');
+    const data = await response.json();
+    const next = data.next_activity as Activity | null;
+
+    setNotice(
+      next?.due_at
+        ? `Activity completed. Next occurrence due ${formatDateTime(next.due_at)}.`
+        : 'Activity completed.',
+    );
     setReloadKey((current) => current + 1);
     setCompleting(null);
   }
@@ -279,6 +288,11 @@ export function ActivityPanel({ relatedType, relatedId }: ActivityPanelProps) {
                     <p className="activity-notes">{activity.notes}</p>
                   )}
                   <div className="activity-meta">
+                    {activity.recurrence && (
+                      <span className="activity-repeat">
+                        {recurrenceLabel(activity.recurrence)}
+                      </span>
+                    )}
                     {overdue && !completed && (
                       <span className="activity-flag">Overdue</span>
                     )}

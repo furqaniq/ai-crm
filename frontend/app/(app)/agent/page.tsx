@@ -7,12 +7,14 @@ import { useAuth } from '@/lib/auth';
 import {
   AiCommand,
   commandExamples,
+  cronHint,
   filterCommands,
   hasEnoughArguments,
   helpText,
   parseInputCommand,
   fallbackCommands,
 } from '@/lib/slash';
+import { ActivityRecurrence, recurrenceLabel } from '@/lib/recurrence';
 import { formatDateTime, responseError } from '@/lib/ui';
 
 interface AgentArtifact {
@@ -341,6 +343,15 @@ export default function AgentPage() {
         return;
       }
 
+      if (parsed.command.name === 'cron') {
+        const hint = cronHint(input);
+
+        if (hint) {
+          setSlashHint(hint);
+          return;
+        }
+      }
+
       executeCommand(parsed.command, input.trim());
       return;
     }
@@ -365,14 +376,6 @@ export default function AgentPage() {
       addLocalExchange(
         raw,
         'Model selection ships in the next slice. Nothing changed.',
-      );
-      return;
-    }
-
-    if (command.name === 'cron') {
-      addLocalExchange(
-        raw,
-        'Recurring activities ship in the next slice. Nothing changed.',
       );
       return;
     }
@@ -1366,6 +1369,7 @@ const PROPOSAL_LABELS: Record<string, string> = {
   type: 'Type',
   subject: 'Subject',
   due_at: 'Due',
+  recurrence: 'Repeats',
   related: 'Related record',
   meeting_type: 'Meeting type',
   start_at: 'Start',
@@ -1394,6 +1398,18 @@ function proposalValue(key: string, value: unknown): string {
 
   if (Array.isArray(value)) {
     return value.join(', ') || '—';
+  }
+
+  if (
+    key === 'recurrence' &&
+    typeof value === 'object' &&
+    value !== null &&
+    'cadence' in value &&
+    (value.cadence === 'daily' || value.cadence === 'weekly') &&
+    'time' in value &&
+    'timezone' in value
+  ) {
+    return recurrenceLabel(value as unknown as ActivityRecurrence);
   }
 
   if (typeof value === 'object') {

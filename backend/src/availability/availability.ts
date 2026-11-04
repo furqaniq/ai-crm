@@ -133,9 +133,10 @@ export function wallTimeToUtc(
 ): Date {
   const [year, month, day] = dateKey.split('-').map(Number);
   const [hour, minute] = time.split(':').map(Number);
-  let utc = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  const desired = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  let utc = desired;
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     const parts = new Intl.DateTimeFormat('en-US', {
       timeZone,
       year: 'numeric',
@@ -156,7 +157,7 @@ export function wallTimeToUtc(
       value('minute'),
       value('second'),
     );
-    const difference = represented - utc;
+    const difference = represented - desired;
 
     if (difference === 0) {
       break;

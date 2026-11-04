@@ -39,6 +39,11 @@ export class ActivitiesController {
     return this.activities.create(actor(request), body ?? {});
   }
 
+  @Get('reminders')
+  reminders(@Req() request: AuthedRequest) {
+    return this.activities.reminders(actor(request));
+  }
+
   @Get(':id')
   detail(@Req() request: AuthedRequest, @Param('id') id: string) {
     return this.activities.detail(actor(request), id);

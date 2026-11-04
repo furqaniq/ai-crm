@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
+import { ActivityRecurrence, recurrenceLabel } from '@/lib/recurrence';
 import {
   formatMoney,
   formatZonedDateTime,
@@ -26,6 +27,18 @@ interface Insight {
   related_id: string;
   related_at: string;
   generated_at: string;
+}
+
+interface Reminder {
+  id: string;
+  type: string;
+  subject: string;
+  due_at: string;
+  recurrence: ActivityRecurrence | null;
+  related_type: string;
+  related_id: string;
+  related_name: string;
+  href: string;
 }
 
 interface FeedItem {
@@ -55,6 +68,7 @@ interface DashboardSummary {
     stages: DashboardStage[];
   };
   recent_activity: FeedItem[];
+  reminders: Reminder[];
   insights: Insight[];
 }
 
@@ -365,6 +379,53 @@ export default function DashboardPage() {
               )}
             </section>
           </div>
+
+          <section className="dash-reminders" aria-labelledby="reminders-title">
+            <div className="panel-head">
+              <h2 className="panel-title" id="reminders-title">
+                Upcoming reminders
+              </h2>
+              <span className="panel-meta">
+                {summary.reminders.length} scheduled
+              </span>
+            </div>
+
+            {summary.reminders.length > 0 ? (
+              <ul className="dash-reminder-list">
+                {summary.reminders.map((reminder) => (
+                  <li key={reminder.id}>
+                    <span className="feed-tag feed-tag--activity">
+                      {TYPE_LABELS[reminder.type] ?? reminder.type}
+                    </span>
+                    <div>
+                      <div className="feed-head">
+                        <Link href={reminder.href} className="feed-title">
+                          {reminder.subject}
+                        </Link>
+                        <time dateTime={reminder.due_at}>
+                          {formatZonedDateTime(
+                            reminder.due_at,
+                            summary.timezone,
+                          )}
+                        </time>
+                      </div>
+                      <p className="feed-detail">
+                        {reminder.related_name}
+                        {reminder.recurrence
+                          ? ` · ${recurrenceLabel(reminder.recurrence)}`
+                          : ''}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="dash-empty">
+                <strong>No upcoming reminders.</strong>
+                <span>Activities with a future due date appear here.</span>
+              </div>
+            )}
+          </section>
         </>
       ) : (
         !error && (

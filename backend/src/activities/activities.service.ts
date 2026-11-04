@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { ApiError, ErrorFields } from '../common/api-error';
 import { DatabaseService } from '../database/database.service';
 import { Actor, canViewRecord } from '../policy/policy';
+import { SettingsService } from '../settings/settings.service';
+import { nextOccurrence, normalizeRecurrence, Recurrence } from './recurrence';
 
 export interface ActivityOwner {
   id: string;
@@ -17,7 +19,7 @@ export interface Activity {
   notes: string | null;
   due_at: Date | null;
   completed_at: Date | null;
-  recurrence: string | null;
+  recurrence: Recurrence | null;
   owner_id: string | null;
   related_type: string;
   related_id: string;
@@ -26,11 +28,21 @@ export interface Activity {
   owner: ActivityOwner | null;
 }
 
-interface ActivityRow extends Omit<Activity, 'owner'> {
+type ActivityRow = Omit<Activity, 'owner' | 'recurrence'> & {
+  recurrence: unknown;
   owner_name: string | null;
   owner_email: string | null;
   owner_role: string | null;
+};
+
+export interface ActivityReminder extends Activity {
+  related_name: string;
+  href: string;
 }
+
+type ReminderRow = ActivityRow & {
+  related_name: string | null;
+};
 
 interface ParentRow {
   owner_id: string | null;
@@ -56,7 +68,10 @@ const SELECT = `
 
 @Injectable()
 export class ActivitiesService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly settings: SettingsService,
+  ) {}
 
   async list(actor: Actor, query: Record<string, unknown>) {
     const fields: ErrorFields = {};
@@ -157,9 +172,23 @@ export class ActivitiesService {
     );
     const relatedId =
       typeof body.related_id === 'string' ? body.related_id.trim() : '';
+    const org = body.recurrence ? await this.settings.get() : null;
+    const recurrence =
+      body.recurrence === undefined || body.recurrence === null
+        ? null
+        : normalizeRecurrence(body.recurrence, org?.timezone ?? 'UTC');
 
     if (!relatedId || !UUID.test(relatedId)) {
       fields.related_id = 'Related record must be a valid id';
+    }
+
+    if (
+      body.recurrence !== undefined &&
+      body.recurrence !== null &&
+      !recurrence
+    ) {
+      fields.recurrence =
+        'Recurrence needs cadence daily or weekly, a valid time, and a weekday for weekly schedules';
     }
 
     if (Object.keys(fields).length > 0) {
@@ -168,13 +197,24 @@ export class ActivitiesService {
 
     const parent = await this.assertParent(actor, relatedType, relatedId);
     const ownerId = parent.owner_id ?? actor.id;
+    const startsAt =
+      dueAt ?? (recurrence ? nextOccurrence(recurrence, new Date()) : null);
 
     const result = await this.db.query<{ id: string }>(
       `INSERT INTO activities
-         (type, subject, notes, due_at, owner_id, related_type, related_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+         (type, subject, notes, due_at, owner_id, related_type, related_id, recurrence)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING id`,
-      [type, subject, notes, dueAt, ownerId, relatedType, relatedId],
+      [
+        type,
+        subject,
+        notes,
+        startsAt,
+        ownerId,
+        relatedType,
+        relatedId,
+        recurrence ? JSON.stringify(recurrence) : null,
+      ],
     );
 
     return this.detail(actor, result.rows[0].id);
@@ -255,14 +295,126 @@ export class ActivitiesService {
 
     await this.assertParent(actor, row.related_type, row.related_id);
 
-    await this.db.query(
-      `UPDATE activities
-       SET completed_at = COALESCE(completed_at, now()), updated_at = now()
-       WHERE id = $1`,
-      [id],
+    const nextId = await this.db.transaction(async (client) => {
+      const locked = await client.query<{
+        id: string;
+        type: string;
+        subject: string;
+        notes: string | null;
+        due_at: Date | null;
+        completed_at: Date | null;
+        recurrence: unknown;
+        owner_id: string | null;
+        related_type: string;
+        related_id: string;
+      }>(
+        `SELECT id, type, subject, notes, due_at, completed_at, recurrence,
+                owner_id, related_type, related_id
+         FROM activities
+         WHERE id = $1
+         FOR UPDATE`,
+        [id],
+      );
+      const current = locked.rows[0];
+
+      if (!current || current.completed_at) {
+        return null;
+      }
+
+      const completedAt = new Date();
+
+      await client.query(
+        `UPDATE activities
+         SET completed_at = $2, updated_at = now()
+         WHERE id = $1`,
+        [id, completedAt],
+      );
+
+      if (!current.recurrence) {
+        return null;
+      }
+
+      const recurrence = normalizeRecurrence(current.recurrence, 'UTC');
+
+      if (!recurrence) {
+        return null;
+      }
+
+      const after =
+        current.due_at && current.due_at.getTime() > completedAt.getTime()
+          ? current.due_at
+          : completedAt;
+      const next = nextOccurrence(recurrence, after);
+      const created = await client.query<{ id: string }>(
+        `INSERT INTO activities
+           (type, subject, notes, due_at, owner_id, related_type, related_id, recurrence)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         RETURNING id`,
+        [
+          current.type,
+          current.subject,
+          current.notes,
+          next,
+          current.owner_id,
+          current.related_type,
+          current.related_id,
+          JSON.stringify(recurrence),
+        ],
+      );
+
+      return created.rows[0].id;
+    });
+
+    const completed = await this.detail(actor, id);
+    const nextActivity = nextId ? await this.detail(actor, nextId) : null;
+
+    return {
+      activity: completed.activity,
+      next_activity: nextActivity?.activity ?? null,
+    };
+  }
+
+  async reminders(actor: Actor) {
+    const scope = actor.role === 'rep' ? actor.id : null;
+    const result = await this.db.query<ReminderRow>(
+      `SELECT a.*, u.name AS owner_name, u.email AS owner_email, u.role AS owner_role,
+              CASE WHEN a.related_type = 'lead'
+                   THEN l.first_name || ' ' || l.last_name
+                   ELSE o.title
+              END AS related_name
+       FROM activities a
+       LEFT JOIN users u ON u.id = a.owner_id
+       LEFT JOIN leads l
+         ON a.related_type = 'lead' AND l.id = a.related_id
+       LEFT JOIN opportunities o
+         ON a.related_type = 'opportunity' AND o.id = a.related_id
+       WHERE a.completed_at IS NULL
+         AND a.due_at IS NOT NULL
+         AND a.due_at >= now()
+         AND (
+           $1::uuid IS NULL
+           OR (a.related_type = 'lead' AND l.owner_id = $1)
+           OR (a.related_type = 'opportunity' AND o.owner_id = $1)
+         )
+       ORDER BY a.due_at ASC, a.id ASC
+       LIMIT 10`,
+      [scope],
     );
 
-    return this.detail(actor, id);
+    return {
+      items: result.rows.map((row): ActivityReminder => {
+        const activity = toActivity(row);
+
+        return {
+          ...activity,
+          related_name: row.related_name ?? activity.related_type,
+          href:
+            activity.related_type === 'lead'
+              ? `/leads/${activity.related_id}`
+              : `/pipelines/opportunities/${activity.related_id}`,
+        };
+      }),
+    };
   }
 
   private async findRow(id: string): Promise<ActivityRow | null> {
@@ -316,7 +468,7 @@ function toActivity(row: ActivityRow): Activity {
     notes: row.notes,
     due_at: row.due_at,
     completed_at: row.completed_at,
-    recurrence: row.recurrence,
+    recurrence: normalizeRecurrence(row.recurrence, 'UTC'),
     owner_id: row.owner_id,
     related_type: row.related_type,
     related_id: row.related_id,

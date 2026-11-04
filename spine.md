@@ -36,7 +36,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 018 | Agent capabilities | AFK | 017 | `done` | `feat(018)` |
 | 019 | Agent writes + confirmation | AFK | 017, 009 | `done` | `feat(019)` |
 | 020 | Composer slash commands | AFK | 017, 018, 019 | `done` | `feat(020)` |
-| 021 | `/cron` recurring activity | AFK | 011, 020 | `todo` | — |
+| 021 | `/cron` recurring activity | AFK | 011, 020 | `done` | `feat(021)` |
 | 022 | `/model` admin preference | AFK | 003, 017, 020 | `todo` | — |
 | 023 | Polish states + responsive | AFK | 009, 012, 017 | `todo` | — |
 | 024 | Playwright E2E | AFK | 010, 014, 019, 020 | `todo` | — |
@@ -161,6 +161,13 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 020 | Composer helpers cover prefix-first filtering, quoted arguments, move grammar, role availability, examples, and help text | green |
 | 2026-11-04 | 020 | UI smoke: menu opens/filters with ↑↓/Enter/Escape, `/help` and `/clear` work, unknown commands block, examples come from the registry, and mobile `/` opens the menu | green |
 
+| 2026-11-04 | 021 | Natural `daily` / `weekly <day>` cron schedules parse with a time and a named lead or deal; invalid cadence, missing record, and bad time return inline hints | green |
+| 2026-11-04 | 021 | Recurrence math returns the next UTC occurrence for daily, weekly, and DST-aware timezone schedules; invalid recurrence objects are rejected | green |
+| 2026-11-04 | 021 | A recurring activity stores its schedule, exposes it through the API, and completing one occurrence creates the next due occurrence | green |
+| 2026-11-04 | 021 | `/cron` prepares a pending activity proposal without calling the LLM or mutating; confirmation creates the activity and logs `slash:cron` | green |
+| 2026-11-04 | 021 | Upcoming recurring occurrences appear in `/activities/reminders` and on the dashboard; the record timeline shows the recurrence and next due date | green |
+| 2026-11-04 | 021 | UI smoke: `/cron` diff renders the weekly schedule, Apply creates the activity, Mark complete rolls it to the next week, and reminders render | green |
+
 ## Completion log
 
 Append one entry per finished issue. Commit and push happen through the Composio CLI immediately after the entry is written.
@@ -187,6 +194,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 018 | Agent capabilities: summarize, draft follow-up, next best action, explain score; structured capability artifacts; save-as-note and confirmed scheduling actions; notes API + record notes UI | `feat(018)` |
 | 2026-11-04 | 019 | Agent writes: persisted proposals, six write tools, 15-minute/record-version guards, confirm/dismiss API with idempotency and audit logging, Waiting-on-you diff panel | `feat(019)` |
 | 2026-11-04 | 020 | Slash commands: role-filtered registry, command parsing/templates, read/write execution with `slash:<name>` audit tags, keyboard/ARIA menu, registry-fed suggestion chips, mobile `/` trigger | `feat(020)` |
+| 2026-11-04 | 021 | `/cron` recurring activities: natural cadence parser, JSONB recurrence, proposal/confirm creation, next-occurrence math, timeline recurrence, dashboard/API reminders, no background job | `feat(021)` |
 
 ## Notes
 
@@ -296,3 +304,11 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 020 frontend caches the registry per role for the session, falls back to a built-in role-filtered command list on error, and derives suggestion chips from registry examples. `lib/slash.ts` owns filtering, parsing, usage, help text, and example helpers.
 - 020 the composer opens an inline listbox when the input starts with `/`; filtering is case-insensitive substring with prefix matches first. ↑/↓ wrap the highlight, Enter executes a no-argument UI command or inserts a command’s argument skeleton, Escape closes, and the input exposes combobox/listbox ARIA plus active-descendant state. A `/` button beside the composer opens the same menu on mobile.
 - 020 `/help` and `/clear` are client-side only (`/clear` resets client-held history). In this slice `/model` and `/cron` are registered and role-gated but show a “next slice” notice; their real behavior lands in `021` and `022`.
+
+- 021 adds migration `013_activity_recurrence.sql`: `activities.recurrence` becomes `jsonb` with an object-shape check. The schema is `{ cadence: 'daily' | 'weekly', day?: 0-6, time: 'HH:mm', timezone }`; timezone defaults to org settings.
+- 021 recurrence logic lives in `backend/src/activities/recurrence.ts` (`normalizeRecurrence`, `nextOccurrence`, `describeRecurrence`). Daily and weekly schedules are supported; monthly/complex RRULEs remain out of scope.
+- 021 `/cron` is handled deterministically before the LLM planner: `parseCronCommand` reads `daily` / `every <weekday>` / `weekly on <weekday>`, optional `at 9am` / `09:30`, and a target via `for lead|deal "..."`. Invalid cadence, missing target, ambiguous matches, and unknown records return `400 validation_error` with an inline `args` hint.
+- 021 `/cron` creates a normal pending `activity` proposal; the activity is only inserted on Apply/confirm. The raw command is stored on the proposal and interaction, and the interaction action is `slash:cron`. No LLM call is made for `/cron`.
+- 021 completing a recurring activity locks the row, marks that occurrence complete, and inserts a fresh next occurrence with the same recurrence and `due_at = nextOccurrence(...)`. The endpoint returns `{ activity, next_activity }`; repeated completion does not create duplicates.
+- 021 adds `GET /activities/reminders` (upcoming incomplete activities, visible by parent owner) and includes the same list in `GET /dashboard` as `reminders`; the dashboard renders an “Upcoming reminders” panel and the record timeline shows “Weekly on Monday…” labels.
+- 021 fixed `wallTimeToUtc` in the availability engine to converge on the requested wall time across DST boundaries (previously the correction compared against the moving guess); booking/public-booking tests remain green.

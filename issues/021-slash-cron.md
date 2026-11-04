@@ -17,14 +17,14 @@ See PRD sections *Activities* and *Out of Scope (autonomous playbooks)*; extends
 
 ## Acceptance criteria
 
-- [ ] `/cron` parses a natural cadence (daily/weekly with a day and time) and a related record.
-- [ ] Validation rejects unparseable cadence with an inline hint.
-- [ ] A recurring activity is created on the target record with the recurrence stored.
-- [ ] The activity timeline renders the recurrence and the next due occurrence.
-- [ ] Reminders surface upcoming occurrences from the recurrence.
-- [ ] No background job or autonomous agent run is introduced.
-- [ ] The interaction is logged as `slash:cron`.
-- [ ] Tests cover parsing, validation, creation, next-occurrence math, and logging.
+- [x] `/cron` parses a natural cadence (daily/weekly with a day and time) and a related record.
+- [x] Validation rejects unparseable cadence with an inline hint.
+- [x] A recurring activity is created on the target record with the recurrence stored.
+- [x] The activity timeline renders the recurrence and the next due occurrence.
+- [x] Reminders surface upcoming occurrences from the recurrence.
+- [x] No background job or autonomous agent run is introduced.
+- [x] The interaction is logged as `slash:cron`.
+- [x] Tests cover parsing, validation, creation, next-occurrence math, and logging.
 
 ## Blocked by
 

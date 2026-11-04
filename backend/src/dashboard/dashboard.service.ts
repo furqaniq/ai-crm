@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ActivitiesService } from '../activities/activities.service';
 import { ApiError } from '../common/api-error';
 import { DatabaseService } from '../database/database.service';
 import { InsightsService } from '../insights/insights.service';
@@ -129,6 +130,7 @@ export class DashboardService {
     private readonly db: DatabaseService,
     private readonly settings: SettingsService,
     private readonly insights: InsightsService,
+    private readonly activities: ActivitiesService,
   ) {}
 
   async summary(actor: Actor, rangeInput: unknown) {
@@ -137,12 +139,14 @@ export class DashboardService {
     const scope = actor.role === 'rep' ? actor.id : null;
     const values = [range.from, range.to, scope];
 
-    const [kpis, funnel, feed, insightResult] = await Promise.all([
-      this.kpis(values),
-      this.funnel(scope),
-      this.recentActivity(values),
-      this.insights.list(actor),
-    ]);
+    const [kpis, funnel, feed, insightResult, reminderResult] =
+      await Promise.all([
+        this.kpis(values),
+        this.funnel(scope),
+        this.recentActivity(values),
+        this.insights.list(actor),
+        this.activities.reminders(actor),
+      ]);
 
     const createdAt = kpis.created_opportunities;
     const conversionRate =
@@ -168,6 +172,7 @@ export class DashboardService {
       },
       funnel,
       recent_activity: feed,
+      reminders: reminderResult.items,
       insights: insightResult.items,
     };
   }

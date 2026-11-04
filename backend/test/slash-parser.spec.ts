@@ -1,6 +1,7 @@
 import {
   AiCommand,
   commandExamples,
+  cronHint,
   fallbackCommands,
   filterCommands,
   hasEnoughArguments,
@@ -65,6 +66,17 @@ describe('slash command composer helpers', () => {
       expect(hasEnoughArguments(missing.command, missing.args)).toBe(false);
       expect(missing.usage).toBe('/move <target> <stage>');
     }
+  });
+
+  it('validates cron cadence inline before sending', () => {
+    expect(
+      cronHint('/cron every Monday at 09:00 review pipeline for "Acme"'),
+    ).toBeNull();
+    expect(cronHint('/cron daily 09:00 check pipeline for Acme')).toBeNull();
+    expect(cronHint('/cron whenever review pipeline for Acme')).toContain(
+      'daily or weekly',
+    );
+    expect(cronHint('/cron')).toContain('Usage: /cron');
   });
 
   it('exposes role-filtered commands, examples, and help text', () => {
