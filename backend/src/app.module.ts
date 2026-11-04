@@ -5,6 +5,7 @@ import { ActivitiesModule } from './activities/activities.module';
 import { AuthModule } from './auth/auth.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { ErrorEnvelopeFilter } from './common/error-envelope.filter';
+import { DashboardModule } from './dashboard/dashboard.module';
 import { DatabaseModule } from './database/database.module';
 import { HealthController } from './health/health.controller';
 import { LeadsModule } from './leads/leads.module';
@@ -24,6 +25,7 @@ import { UsersModule } from './users/users.module';
     ActivitiesModule,
     BookingsModule,
     OpportunitiesModule,
+    DashboardModule,
   ],
   controllers: [HealthController],
   providers: [

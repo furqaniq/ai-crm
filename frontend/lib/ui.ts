@@ -54,6 +54,21 @@ export function formatDateTime(value: string | Date): string {
   });
 }
 
+
+export function formatZonedDateTime(
+  value: string | Date,
+  timeZone: string,
+): string {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(value));
+}
+
 export function initials(name: string): string {
   return name
     .split(' ')

@@ -30,7 +30,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 012 | Bookings calendar + reminders | AFK | 002 | `done` | `feat(012)` |
 | 013 | Availability engine | AFK | 012 | `done` | `feat(013)` |
 | 014 | Public booking link | AFK | 012, 013 | `done` | `feat(014)` |
-| 015 | Dashboard | AFK | 009, 011, 012 | `todo` | — |
+| 015 | Dashboard | AFK | 009, 011, 012 | `done` | `feat(015)` |
 | 016 | AI insights | AFK | 009, 011 | `todo` | — |
 | 017 | AI Agent core | AFK | 004, 009 | `todo` | — |
 | 018 | Agent capabilities | AFK | 017 | `todo` | — |
@@ -123,6 +123,12 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 014 | Taken/outside-hours slots are rejected with `409 slot_unavailable`; prospect name/email validation and token lookup are enforced | green |
 | 2026-11-04 | 014 | Public booking attempts are rate limited to 10 per hour per IP | green |
 | 2026-11-04 | 014 | UI smoke: copy the share link, open `/book/:token` unauthenticated, book a slot, see confirmation, and verify the owner calendar entry | green |
+| 2026-11-04 | 015 | Dashboard KPIs use live records: active total leads, period-created leads, won ÷ created conversion, open pipeline value, and non-cancelled bookings booked in the period | green |
+| 2026-11-04 | 015 | Funnel returns the default pipeline stages in order with open deal count and summed raw value per stage | green |
+| 2026-11-04 | 015 | Recent activity merges latest lead, opportunity, booking, and activity changes in the period with created/updated/archived/won/cancelled/completed actions | green |
+| 2026-11-04 | 015 | `7d` and `30d` recompute the selected window and unknown ranges return a `validation_error` | green |
+| 2026-11-04 | 015 | Rep dashboards exclude another rep’s records; managers/admins retain team-wide scope | green |
+| 2026-11-04 | 015 | UI smoke: five KPI cards, default-pipeline funnel, latest changes, range refetch, and manual refresh after creating a lead | green |
 
 ## Completion log
 
@@ -144,6 +150,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 012 | Bookings: calendar API + status lifecycle, meeting-type durations, lead/opportunity links, owner/date scoping, 24h/1h reminders, week/day calendar UI with create/edit/reschedule/complete/cancel/no-show | `feat(012)` |
 | 2026-11-04 | 013 | Availability: pure slot engine + conflict detection, availability endpoint, transactional revalidation with per-owner advisory locks, slot chips in the booking UI | `feat(013)` |
 | 2026-11-04 | 014 | Public booking: per-owner token/link, public config + availability, prospect validation and public bookings, IP rate limit, standalone `/book/:token` UI, share/copy link in bookings | `feat(014)` |
+| 2026-11-04 | 015 | Dashboard: live KPI cards, default-pipeline value funnel, recent change feed, 7d/30d/quarter/year range filter, manual refresh, role-scoped aggregation | `feat(015)` |
 
 ## Notes
 
@@ -212,3 +219,8 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 014 public booking requires the requested time to be an exact engine slot, writes `status: scheduled` + `source: public` with prospect name/email, and rechecks conflicts under the same per-owner advisory lock as internal bookings. Taken or outside-hours times return `409 slot_unavailable`; invalid prospect data returns `400`.
 - 014 public booking attempts are limited to 10/hour per IP (in-memory), and prospect self-cancel/reschedule remains out of scope.
 - 014 UI: authenticated bookings show a copyable/openable share link; `/book/:token` is a standalone public page outside the auth shell with meeting type, date, slot selection, name/email, and a confirmation summary. Public bookings appear in the owner calendar with the prospect name.
+- 015 adds `GET /dashboard?range=7d|30d|quarter|year` (default `30d`), composed live from source tables with no schema or counters. It returns the resolved range, org currency/timezone, KPIs, default-pipeline funnel, and the latest 8 recent changes.
+- 015 KPI definitions: total leads = active (non-archived) records all time; new leads = active records created in range; conversion = opportunities won in range ÷ opportunities created in range × 100, rounded to one decimal (0 when none were created); open pipeline = sum of open opportunity values across pipelines; bookings = non-cancelled bookings created in range.
+- 015 funnel = the default pipeline’s stages in position order with open deal count and raw open value per stage. If no default pipeline exists, the funnel is empty.
+- 015 recent activity merges lead, opportunity, booking, and activity changes whose latest timestamp falls in range, with created/updated/archived/won/lost/cancelled/completed/no-show actions and links back to the record. Archived leads are included as changes but excluded from lead KPIs.
+- 015 ranges use the org timezone: `7d`/`30d` include today plus the prior 6/29 calendar days, `quarter` starts at the current calendar quarter, and `year` starts January 1. Managers/admins aggregate team-wide; reps are scoped to their own records.
