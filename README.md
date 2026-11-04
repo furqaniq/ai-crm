@@ -64,6 +64,17 @@ npm test
 
 Integration tests need a reachable Postgres and `DATABASE_URL` in `backend/.env` (copy the values from `.env.example`).
 
+## End-to-end tests
+
+Playwright covers login/RBAC, lead-to-deal flow, bookings, agent chat and confirmed writes, slash commands, and dashboard updates.
+
+```bash
+npm install
+npx playwright test
+```
+
+The suite starts its own deterministic fake LLM, backend on `3101`, and Next dev server on `3102`. It creates the local `ai_crm_e2e` database on first run and resets only that database before each spec, so the dev database is untouched. Chromium runs headless; install it with `npx playwright install chromium` if the cache is missing. No external model or font request is required.
+
 ## More
 
 - Requirements and PRD: `Requirement.md`, `issues/prd.md`

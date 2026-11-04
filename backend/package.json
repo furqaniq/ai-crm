@@ -8,7 +8,9 @@
     "start:dev": "ts-node src/main.ts",
     "test": "jest --runInBand",
     "migrate": "ts-node src/db/migrate.ts",
-    "seed": "ts-node src/db/seed.ts"
+    "seed": "ts-node src/db/seed.ts",
+    "start:e2e": "ts-node src/db/ensure-e2e-db.ts && ts-node src/main.ts",
+    "reset:e2e": "ts-node src/db/reset-e2e.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.5",

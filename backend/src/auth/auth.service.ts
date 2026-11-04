@@ -21,8 +21,12 @@ interface UserRow {
   is_active: boolean;
 }
 
-const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_ATTEMPTS = 5;
+const RATE_LIMIT_WINDOW_MS = Number(
+  process.env.AUTH_RATE_LIMIT_WINDOW_MS ?? 60_000,
+);
+const RATE_LIMIT_ATTEMPTS = Number(
+  process.env.AUTH_RATE_LIMIT_ATTEMPTS ?? 5,
+);
 
 @Injectable()
 export class AuthService {

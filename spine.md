@@ -39,7 +39,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 021 | `/cron` recurring activity | AFK | 011, 020 | `done` | `feat(021)` |
 | 022 | `/model` admin preference | AFK | 003, 017, 020 | `done` | `feat(022)` |
 | 023 | Polish states + responsive | AFK | 009, 012, 017 | `done` | `feat(023)` |
-| 024 | Playwright E2E | AFK | 010, 014, 019, 020 | `todo` | — |
+| 024 | Playwright E2E | AFK | 010, 014, 019, 020 | `done` | `test(024)` |
 | 025 | `user-flows.html` | AFK | 023 | `todo` | — |
 
 ## TDD cycle log
@@ -181,6 +181,14 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 023 | Pipeline configuration at 390 px exposed an 80 px overflow from an absolutely positioned screen-reader label; positioning the stage scroll container fixes it | green |
 | 2026-11-04 | 023 | Keyboard smoke on the agent composer: Tab reaches the skip link first, `/` opens the listbox, arrows/Enter run `/help`, focus keeps a visible outline, and `aria-haspopup`/`aria-expanded`/`aria-controls` are present | green |
 
+| 2026-11-04 | 024 | Start a fake OpenAI-compatible LLM, an isolated `ai_crm_e2e` backend, and Next dev; seeded admin can sign in and no request leaves localhost | green |
+| 2026-11-04 | 024 | Admin sees People and can create pipelines; manager edits stages without People; rep gets a read-only pipeline configuration | green |
+| 2026-11-04 | 024 | Create lead through the form → score renders → convert to a deal → move to Negotiation → dashboard total leads increments and the activity feed names the lead | green |
+| 2026-11-04 | 024 | Create a booking at 09:00 → repeat the slot and get a conflict → create 10:00 → complete it; status and notices update | green |
+| 2026-11-04 | 024 | Ask the agent for the hottest leads → tool trace and grounded answer; send a lead-company update → proposal → Apply → detail shows the new company | green |
+| 2026-11-04 | 024 | Open the slash menu, run `/find`, then `/move`, Apply the proposal, and see Harborline in Closing | green |
+| 2026-11-04 | 024 | Full suite: 6 Chromium specs pass serially with a database reset before each spec; the auth test records zero non-local requests | green |
+
 ## Completion log
 
 Append one entry per finished issue. Commit and push happen through the Composio CLI immediately after the entry is written.
@@ -210,6 +218,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 021 | `/cron` recurring activities: natural cadence parser, JSONB recurrence, proposal/confirm creation, next-occurrence math, timeline recurrence, dashboard/API reminders, no background job | `feat(021)` |
 | 2026-11-04 | 022 | `/model` admin preference: `LLM_PROVIDERS` allowlist, admin-only picker/API, `user_preferences` storage, per-actor LLM config, env fallback, missing-provider error, `/provider` alias | `feat(022)` |
 | 2026-11-04 | 023 | Polish pass: shared loading/empty/error states, list/detail skeletons, retry actions, responsive fixes at 1180/980/860/560, mobile shell overflow, composer/slash ARIA and focus, skip link, favicon, reduced-motion-safe skeletons | `feat(023)` |
+| 2026-11-04 | 024 | Playwright E2E: fake local LLM, isolated E2E database + reset, RBAC, lead conversion and pipeline move, booking conflict/completion, agent read/confirmed write, slash read/write, dashboard update, no-external-request guard, self-hosted fonts | `test(024)` |
 
 ## Notes
 
@@ -341,3 +350,10 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 023 shell, board, calendar, dashboard, and agent were checked at 320, 390, 560, 860, 980, 1180, and 1440 px. Horizontal scrolling is contained to the board, calendar, and tables; the document stays at viewport width. Pipeline configuration needed `position: relative` on scroll containers so an absolutely positioned `.sr-only` label could not escape.
 - 023 adds a skip-to-content link, makes the app region a `<main>`, labels the composer, connects the slash button and input with `aria-haspopup`/`aria-expanded`/`aria-controls`/`aria-describedby`, keeps arrow/Enter/Esc selection, and uses `aria-pressed` for the model dialog options.
 - 023 failed loads now use the API’s message plus a plain-language hint, never raw JSON. Global focus-visible rings cover buttons, chips, cards, calendar events, slots, model options, and checkboxes. The page favicon removes the only non-auth console 404.
+
+- 024 adds a root Playwright project (`@playwright/test`, `playwright.config.ts`, `e2e/`). `npx playwright test` starts everything it needs: a deterministic OpenAI-compatible fake LLM on `4010`, the Nest backend on `3101`, and Next dev on `3102`, with Chromium headless and one worker.
+- 024 uses a dedicated local database `ai_crm_e2e`. `backend/src/db/ensure-e2e-db.ts` creates it when missing; `reset-e2e.ts` refuses any database name not ending in `_e2e`, truncates only that database, reruns migrations/seed, and runs before every spec. The dev `ai_crm` database is untouched.
+- 024 fake LLM returns deterministic planner JSON for the suite’s hot-lead question, `/find`, `/move`, and the company update, and deterministic streamed answers otherwise. `LLM_BASE_URL` points at `http://127.0.0.1:4010/v1`; the suite asserts the browser made zero non-local requests.
+- 024 specs cover seeded-account login and RBAC, lead creation → score → conversion → stage move → dashboard KPI/feed, booking conflict → completion, agent read plus confirmed update, and slash-menu read plus confirmed write. API setup is used only to seed records for the agent/slash journeys; user-visible mutations go through the UI.
+- 024 makes the auth attempt limit env-tunable (`AUTH_RATE_LIMIT_ATTEMPTS`, default 5) so the serial suite can log in repeatedly without changing production behavior. Auth tests still verify the default limit.
+- 024 removes Google Fonts requests by self-hosting the Archivo and IBM Plex Mono WOFF2 files under `frontend/public/fonts`; the external-network assertion guards this. `outputFileTracingRoot` keeps Next’s monorepo trace rooted at `frontend/`.

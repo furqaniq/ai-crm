@@ -15,13 +15,13 @@ See PRD sections *Testing Decisions (End-to-end)* and user story 63.
 
 ## Acceptance criteria
 
-- [ ] Login and role-based access (admin, manager, sales rep) are covered.
-- [ ] Create lead → AI score → convert → move through the pipeline.
-- [ ] Create booking → conflict detection → confirm → complete.
-- [ ] Ask the agent a data question and apply a confirmed update.
-- [ ] Slash commands: open the menu, run a read command, and confirm a write command.
-- [ ] Dashboard reflects the changes made in the journeys above.
-- [ ] The suite runs against seeded demo accounts with no external network dependency.
+- [x] Login and role-based access (admin, manager, sales rep) are covered.
+- [x] Create lead → AI score → convert → move through the pipeline.
+- [x] Create booking → conflict detection → confirm → complete.
+- [x] Ask the agent a data question and apply a confirmed update.
+- [x] Slash commands: open the menu, run a read command, and confirm a write command.
+- [x] Dashboard reflects the changes made in the journeys above.
+- [x] The suite runs against seeded demo accounts with no external network dependency.
 
 ## Blocked by
 
