@@ -4,7 +4,7 @@
 
 ## What to build
 
-A self-contained `user-flows.html` document for client walkthroughs. It narrates the end-to-end journeys — lead to revenue, booking a meeting, the AI agent (including its prompt bar and slash commands), and the dashboard — as a single file that opens in any browser with no server.
+A self-contained `relay-ai-crm-user-flows.html` document for client walkthroughs. It narrates the end-to-end journeys — lead to revenue, booking a meeting, the AI agent (including its prompt bar and slash commands), and the dashboard — as a single file that opens in any browser with no server.
 
 See PRD section *Solution* and user story 64.
 
@@ -15,7 +15,7 @@ See PRD section *Solution* and user story 64.
 
 ## Acceptance criteria
 
-- [x] `user-flows.html` is self-contained (no external runtime dependencies beyond fonts/CDN-safe assets).
+- [x] `relay-ai-crm-user-flows.html` is self-contained (no external runtime dependencies beyond fonts/CDN-safe assets).
 - [x] It documents lead-to-revenue, booking, AI agent, and dashboard journeys step by step.
 - [x] The AI agent section shows the prompt input box and slash-command flow.
 - [x] It matches the shipped product's screens and terminology.

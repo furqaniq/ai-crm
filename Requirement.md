@@ -136,7 +136,7 @@ The long-term goal is a differentiated AI-native CRM. The near-term goal is a **
 - **Sprint 5 — AI Agent (core):** chat UI, natural-language query, summarize, draft follow-ups, create/update with confirmation, interaction logging.
 - **Sprint 6 — AI intelligence:** lead scoring with explanation, enrichment suggestions, insights panel, dashboard KPIs.
 - **Sprint 7 — Polish & hardening:** responsive design, empty/loading/error states, seed data, validation, README one-command setup.
-- **Sprint 8 — QA & handoff:** Playwright E2E suite, bug fixes, `user-flows.html`, demo accounts, final review.
+- **Sprint 8 — QA & handoff:** Playwright E2E suite, bug fixes, `relay-ai-crm-user-flows.html`, demo accounts, final review.
 
 *(~16 weeks total; compressible by working modules in parallel.)*
 
@@ -181,7 +181,7 @@ The long-term goal is a differentiated AI-native CRM. The near-term goal is a **
   - Admin: `admin@demo.com` / `Demo@1234`
   - Manager: `manager@demo.com` / `Demo@1234`
   - Sales Rep: `rep@demo.com` / `Demo@1234`
-- **`user-flows.html`** — a self-contained HTML file documenting the end-to-end user flows (lead-to-revenue, booking, AI Agent, dashboard) for client walkthroughs.
+- **`relay-ai-crm-user-flows.html`** — a self-contained HTML file documenting the end-to-end user flows (lead-to-revenue, booking, AI Agent, dashboard) for client walkthroughs.
 
 ---
 

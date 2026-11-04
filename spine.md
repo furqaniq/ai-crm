@@ -40,7 +40,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 022 | `/model` admin preference | AFK | 003, 017, 020 | `done` | `feat(022)` |
 | 023 | Polish states + responsive | AFK | 009, 012, 017 | `done` | `feat(023)` |
 | 024 | Playwright E2E | AFK | 010, 014, 019, 020 | `done` | `test(024)` |
-| 025 | `user-flows.html` | AFK | 023 | `done` | `docs(025)` |
+| 025 | `relay-ai-crm-user-flows.html` | AFK | 023 | `done` | `docs(025)` |
 
 ## TDD cycle log
 
@@ -223,7 +223,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 022 | `/model` admin preference: `LLM_PROVIDERS` allowlist, admin-only picker/API, `user_preferences` storage, per-actor LLM config, env fallback, missing-provider error, `/provider` alias | `feat(022)` |
 | 2026-11-04 | 023 | Polish pass: shared loading/empty/error states, list/detail skeletons, retry actions, responsive fixes at 1180/980/860/560, mobile shell overflow, composer/slash ARIA and focus, skip link, favicon, reduced-motion-safe skeletons | `feat(023)` |
 | 2026-11-04 | 024 | Playwright E2E: fake local LLM, isolated E2E database + reset, RBAC, lead conversion and pipeline move, booking conflict/completion, agent read/confirmed write, slash read/write, dashboard update, no-external-request guard, self-hosted fonts | `test(024)` |
-| 2026-11-04 | 025 | Client walkthrough `user-flows.html`: embedded screenshots/fonts, lead-to-revenue, booking, agent + prompts/slash, dashboard, command reference, demo checklist, 12 copy-ready AI test prompts and use-case tables | `docs(025)` |
+| 2026-11-04 | 025 | Client walkthrough `relay-ai-crm-user-flows.html`: embedded screenshots/fonts, lead-to-revenue, booking, agent + prompts/slash, dashboard, command reference, demo checklist, 12 copy-ready AI test prompts and use-case tables | `docs(025)` |
 
 ## Notes
 
@@ -363,8 +363,9 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 024 makes the auth attempt limit env-tunable (`AUTH_RATE_LIMIT_ATTEMPTS`, default 5) so the serial suite can log in repeatedly without changing production behavior. Auth tests still verify the default limit.
 - 024 removes Google Fonts requests by self-hosting the Archivo and IBM Plex Mono WOFF2 files under `frontend/public/fonts`; the external-network assertion guards this. `outputFileTracingRoot` keeps Next’s monorepo trace rooted at `frontend/`.
 
-- 025 adds a self-contained `user-flows.html` at the repo root. Screenshots are JPEG data URIs, Archivo/IBM Plex Mono are embedded WOFF2 data URIs, and there are no runtime network calls. It opens from `file://` and works over HTTP.
+- 025 adds a self-contained `relay-ai-crm-user-flows.html` at the repo root. Screenshots are JPEG data URIs, Archivo/IBM Plex Mono are embedded WOFF2 data URIs, and there are no runtime network calls. It opens from `file://` and works over HTTP.
 - 025 documents four journeys with shipped terminology: lead → score → convert → pipeline, booking availability/conflict/completion, the AI agent (thread, composer, slash listbox, proposal diff, Apply), and the dashboard KPIs/funnel/insights/activity/reminders.
 - 025 includes 12 copy-ready AI prompts across read, confirmed-write, manager/admin, and admin-model cases; a use-case table (prompt, expected behavior, confirmation); an automated-test-prompt note tied to the Playwright suite; and a manual pass checklist.
 - 025 adds `npm run capture:flows` (`playwright.capture.config.ts` + `e2e/user-flows.capture.spec.ts`) to regenerate screenshots from the deterministic E2E stack. The capture spec seeds Maya, Daniel, Priya, Nora, a converted deal, a booking, and a reminder so names/numbers stay consistent. Default `npx playwright test` ignores capture specs.
 - 025 documents the slash reference (`/help`, `/clear`, `/find`, `/summarize`, `/draft`, `/score`, `/next`, `/move`, `/new-lead`, `/cron`, `/model`/`/provider`) with kinds and roles, plus the write-confirmation rule.
+- 025 final filename is `relay-ai-crm-user-flows.html`; the parent PRD still uses the original working name `user-flows.html`, which is left unchanged.
