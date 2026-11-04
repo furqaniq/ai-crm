@@ -1,0 +1,628 @@
+import { Injectable } from '@nestjs/common';
+import { ApiError, ErrorFields } from '../common/api-error';
+import { DatabaseService } from '../database/database.service';
+import { Actor, authorize, canViewRecord } from '../policy/policy';
+
+export interface LeadOwner {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+}
+
+export interface Lead {
+  id: string;
+  first_name: string;
+  last_name: string;
+  company: string | null;
+  email: string | null;
+  phone: string | null;
+  source: string;
+  status: string;
+  owner_id: string | null;
+  tags: string[];
+  notes: string | null;
+  score: number | null;
+  archived_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+  owner: LeadOwner | null;
+}
+
+interface LeadRow extends Omit<Lead, 'owner'> {
+  owner_name: string | null;
+  owner_email: string | null;
+  owner_role: string | null;
+}
+
+export interface TimelineEvent {
+  id: string;
+  type: string;
+  title: string;
+  at: Date;
+}
+
+const SOURCES = new Set([
+  'web',
+  'referral',
+  'outbound',
+  'import',
+  'api',
+  'manual',
+]);
+const STATUSES = new Set([
+  'new',
+  'contacted',
+  'qualified',
+  'converted',
+  'unqualified',
+]);
+const SORTS: Record<string, string> = {
+  created_at: 'l.created_at',
+  updated_at: 'l.updated_at',
+  score: 'l.score',
+  name: 'l.last_name',
+  company: 'l.company',
+};
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+@Injectable()
+export class LeadsService {
+  constructor(private readonly db: DatabaseService) {}
+
+  async list(actor: Actor, query: Record<string, unknown>) {
+    const conditions: string[] = ['l.archived_at IS NULL'];
+    const values: unknown[] = [];
+    const fields: ErrorFields = {};
+
+    const status = one(query.status);
+    if (status) {
+      if (!STATUSES.has(status)) {
+        fields.status = 'Unknown lead status';
+      } else {
+        values.push(status);
+        conditions.push(`l.status = $${values.length}`);
+      }
+    }
+
+    const source = one(query.source);
+    if (source) {
+      if (!SOURCES.has(source)) {
+        fields.source = 'Unknown lead source';
+      } else {
+        values.push(source);
+        conditions.push(`l.source = $${values.length}`);
+      }
+    }
+
+    if (actor.role === 'rep') {
+      values.push(actor.id);
+      conditions.push(`l.owner_id = $${values.length}`);
+    } else {
+      const owner = one(query.owner);
+      if (owner) {
+        if (owner === 'me') {
+          values.push(actor.id);
+          conditions.push(`l.owner_id = $${values.length}`);
+        } else if (owner === 'unassigned') {
+          conditions.push('l.owner_id IS NULL');
+        } else if (UUID.test(owner)) {
+          values.push(owner);
+          conditions.push(`l.owner_id = $${values.length}`);
+        } else {
+          fields.owner = 'Owner must be a user id, me, or unassigned';
+        }
+      }
+    }
+
+    const search = one(query.search)?.trim();
+    if (search) {
+      values.push(`%${search}%`);
+      const index = values.length;
+      conditions.push(
+        `(l.first_name ILIKE $${index} OR l.last_name ILIKE $${index} OR l.company ILIKE $${index} OR l.email ILIKE $${index})`,
+      );
+    }
+
+    const tagList = parseTagQuery(one(query.tags));
+    if (tagList && tagList.length > 0) {
+      values.push(tagList);
+      conditions.push(`l.tags @> $${values.length}::text[]`);
+    }
+
+    let sort = one(query.sort) ?? 'created_at';
+    let order = one(query.order) === 'asc' ? 'asc' : 'desc';
+
+    if (sort.startsWith('-')) {
+      order = 'desc';
+      sort = sort.slice(1);
+    }
+
+    if (!SORTS[sort]) {
+      fields.sort = 'Unsupported sort field';
+    }
+
+    if (Object.keys(fields).length > 0) {
+      throw validation(fields);
+    }
+
+    const direction = order === 'asc' ? 'ASC' : 'DESC';
+    const orderBy =
+      sort === 'name'
+        ? `l.last_name ${direction}, l.first_name ${direction}`
+        : `${SORTS[sort]} ${direction} NULLS LAST`;
+
+    const limit = clamp(Math.trunc(Number(one(query.limit)) || 25), 1, 100);
+    const offset = Math.max(0, Math.trunc(Number(one(query.offset)) || 0));
+    const where = `WHERE ${conditions.join(' AND ')}`;
+
+    const [rows, total] = await Promise.all([
+      this.db.query<LeadRow>(
+        `SELECT l.*, u.name AS owner_name, u.email AS owner_email, u.role AS owner_role
+         FROM leads l
+         LEFT JOIN users u ON u.id = l.owner_id
+         ${where}
+         ORDER BY ${orderBy}, l.id ${direction}
+         LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+        [...values, limit, offset],
+      ),
+      this.db.query<{ count: number }>(
+        `SELECT count(*)::int AS count FROM leads l ${where}`,
+        values,
+      ),
+    ]);
+
+    return {
+      items: rows.rows.map(toLead),
+      total: total.rows[0].count,
+      limit,
+      offset,
+    };
+  }
+
+  async owners(actor: Actor) {
+    const result =
+      actor.role === 'rep'
+        ? await this.db.query<LeadOwner>(
+            `SELECT id, name, email, role FROM users
+             WHERE id = $1 AND is_active = true`,
+            [actor.id],
+          )
+        : await this.db.query<LeadOwner>(
+            `SELECT id, name, email, role FROM users
+             WHERE is_active = true
+             ORDER BY name ASC`,
+          );
+
+    return { items: result.rows };
+  }
+
+  async create(actor: Actor, body: Record<string, unknown>) {
+    const fields: ErrorFields = {};
+    const first_name = text(body.first_name, 'First name is required', fields, 'first_name');
+    const last_name = text(body.last_name, 'Last name is required', fields, 'last_name');
+    const company = optionalText(body.company, fields, 'company');
+    const email = emailField(body.email, fields);
+    const phone = optionalText(body.phone, fields, 'phone');
+    const notes = optionalText(body.notes, fields, 'notes');
+    const source = enumField(body.source, SOURCES, 'manual', fields, 'source', 'Unknown lead source');
+    const status = enumField(body.status, STATUSES, 'new', fields, 'status', 'Unknown lead status');
+    const tags = tagsField(body.tags, fields);
+    const ownerId = await this.ownerField(
+      actor,
+      body.owner_id,
+      true,
+      actor.id,
+      fields,
+    );
+
+    if (Object.keys(fields).length > 0) {
+      throw validation(fields);
+    }
+
+    const result = await this.db.query<LeadRow>(
+      `INSERT INTO leads
+         (first_name, last_name, company, email, phone, source, status, owner_id, tags, notes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING *`,
+      [
+        first_name,
+        last_name,
+        company,
+        email,
+        phone,
+        source,
+        status,
+        ownerId,
+        tags,
+        notes,
+      ],
+    );
+
+    return this.detail(actor, result.rows[0].id);
+  }
+
+  async detail(actor: Actor, id: string) {
+    const row = await this.findRow(id);
+
+    if (!row || !canViewRecord(actor, { type: 'lead', ownerId: row.owner_id })) {
+      throw notFound();
+    }
+
+    return { lead: toLead(row), timeline: timelineFor(row) };
+  }
+
+  async update(actor: Actor, id: string, body: Record<string, unknown>) {
+    const row = await this.findRow(id);
+
+    if (
+      !row ||
+      !canViewRecord(actor, { type: 'lead', ownerId: row.owner_id }) ||
+      !authorize(actor, 'update', { type: 'lead', ownerId: row.owner_id })
+    ) {
+      throw notFound();
+    }
+
+    const fields: ErrorFields = {};
+    const changes: Record<string, unknown> = {};
+
+    if ('first_name' in body) {
+      const value = text(body.first_name, 'First name is required', fields, 'first_name');
+      if (value) {
+        changes.first_name = value;
+      }
+    }
+    if ('last_name' in body) {
+      const value = text(body.last_name, 'Last name is required', fields, 'last_name');
+      if (value) {
+        changes.last_name = value;
+      }
+    }
+    if ('company' in body) {
+      changes.company = optionalText(body.company, fields, 'company');
+    }
+    if ('email' in body) {
+      changes.email = emailField(body.email, fields);
+    }
+    if ('phone' in body) {
+      changes.phone = optionalText(body.phone, fields, 'phone');
+    }
+    if ('notes' in body) {
+      changes.notes = optionalText(body.notes, fields, 'notes');
+    }
+    if ('source' in body) {
+      changes.source = enumField(
+        body.source,
+        SOURCES,
+        row.source,
+        fields,
+        'source',
+        'Unknown lead source',
+      );
+    }
+    if ('status' in body) {
+      changes.status = enumField(
+        body.status,
+        STATUSES,
+        row.status,
+        fields,
+        'status',
+        'Unknown lead status',
+      );
+    }
+    if ('tags' in body) {
+      changes.tags = tagsField(body.tags, fields);
+    }
+    if ('owner_id' in body) {
+      changes.owner_id = await this.ownerField(
+        actor,
+        body.owner_id,
+        false,
+        row.owner_id,
+        fields,
+      );
+    }
+
+    if (Object.keys(fields).length > 0) {
+      throw validation(fields);
+    }
+
+    if (Object.keys(changes).length === 0) {
+      return this.detail(actor, id);
+    }
+
+    const sets: string[] = [];
+    const values: unknown[] = [];
+
+    for (const [column, value] of Object.entries(changes)) {
+      values.push(value);
+      sets.push(`${column} = $${values.length}`);
+    }
+
+    sets.push('updated_at = now()');
+    values.push(id);
+
+    await this.db.query(
+      `UPDATE leads SET ${sets.join(', ')} WHERE id = $${values.length}`,
+      values,
+    );
+
+    return this.detail(actor, id);
+  }
+
+  async archive(actor: Actor, id: string) {
+    const row = await this.findRow(id);
+
+    if (
+      !row ||
+      !canViewRecord(actor, { type: 'lead', ownerId: row.owner_id }) ||
+      !authorize(actor, 'update', { type: 'lead', ownerId: row.owner_id })
+    ) {
+      throw notFound();
+    }
+
+    await this.db.query(
+      `UPDATE leads
+       SET archived_at = COALESCE(archived_at, now()), updated_at = now()
+       WHERE id = $1`,
+      [id],
+    );
+
+    return this.detail(actor, id);
+  }
+
+  async remove(actor: Actor, id: string): Promise<{ ok: true }> {
+    const row = await this.findRow(id);
+
+    if (!row) {
+      throw notFound();
+    }
+
+    if (!authorize(actor, 'delete', { type: 'lead', ownerId: row.owner_id })) {
+      throw new ApiError(
+        403,
+        'forbidden',
+        'You do not have permission to perform this action',
+      );
+    }
+
+    const table = await this.db.query<{ table: string | null }>(
+      "SELECT to_regclass('public.opportunities') AS table",
+    );
+
+    if (table.rows[0].table) {
+      const linked = await this.db.query<{ count: number }>(
+        'SELECT count(*)::int AS count FROM opportunities WHERE lead_id = $1',
+        [id],
+      );
+
+      if (linked.rows[0].count > 0) {
+        throw new ApiError(
+          409,
+          'lead_has_opportunities',
+          'This lead has opportunities; archive it instead of deleting',
+        );
+      }
+    }
+
+    await this.db.query('DELETE FROM leads WHERE id = $1', [id]);
+
+    return { ok: true };
+  }
+
+  private async ownerField(
+    actor: Actor,
+    value: unknown,
+    defaultToActor: boolean,
+    fallback: string | null,
+    fields: ErrorFields,
+  ): Promise<string | null> {
+    let ownerId: string | null;
+
+    if (value === undefined) {
+      ownerId = defaultToActor ? actor.id : fallback;
+    } else if (value === null) {
+      ownerId = null;
+    } else if (typeof value === 'string' && UUID.test(value)) {
+      ownerId = value;
+    } else {
+      fields.owner_id = 'Owner must be a valid user';
+      return null;
+    }
+
+    if (actor.role === 'rep' && ownerId !== actor.id) {
+      throw new ApiError(
+        403,
+        'forbidden',
+        'Sales reps can only assign leads to themselves',
+      );
+    }
+
+    if (ownerId && UUID.test(ownerId)) {
+      const owner = await this.db.query(
+        'SELECT 1 FROM users WHERE id = $1 AND is_active = true',
+        [ownerId],
+      );
+
+      if (!owner.rowCount) {
+        fields.owner_id = 'Owner not found';
+      }
+    }
+
+    return ownerId;
+  }
+
+  private async findRow(id: string): Promise<LeadRow | null> {
+    if (!UUID.test(id)) {
+      return null;
+    }
+
+    const result = await this.db.query<LeadRow>(
+      `SELECT l.*, u.name AS owner_name, u.email AS owner_email, u.role AS owner_role
+       FROM leads l
+       LEFT JOIN users u ON u.id = l.owner_id
+       WHERE l.id = $1`,
+      [id],
+    );
+
+    return result.rows[0] ?? null;
+  }
+
+}
+
+function toLead(row: LeadRow): Lead {
+  return {
+    id: row.id,
+    first_name: row.first_name,
+    last_name: row.last_name,
+    company: row.company,
+    email: row.email,
+    phone: row.phone,
+    source: row.source,
+    status: row.status,
+    owner_id: row.owner_id,
+    tags: row.tags,
+    notes: row.notes,
+    score: row.score,
+    archived_at: row.archived_at,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    owner:
+      row.owner_id && row.owner_name
+        ? {
+            id: row.owner_id,
+            name: row.owner_name,
+            email: row.owner_email ?? '',
+            role: row.owner_role ?? '',
+          }
+        : null,
+  };
+}
+
+function timelineFor(row: LeadRow): TimelineEvent[] {
+  const events: TimelineEvent[] = [
+    {
+      id: `${row.id}:created`,
+      type: 'created',
+      title: 'Lead created',
+      at: row.created_at,
+    },
+  ];
+
+  if (new Date(row.updated_at).getTime() > new Date(row.created_at).getTime()) {
+    events.push({
+      id: `${row.id}:updated`,
+      type: 'updated',
+      title: 'Lead updated',
+      at: row.updated_at,
+    });
+  }
+
+  if (row.archived_at) {
+    events.push({
+      id: `${row.id}:archived`,
+      type: 'archived',
+      title: 'Lead archived',
+      at: row.archived_at,
+    });
+  }
+
+  return events;
+}
+
+function one(value: unknown): string | undefined {
+  if (Array.isArray(value)) {
+    return typeof value[0] === 'string' ? value[0] : undefined;
+  }
+  return typeof value === 'string' ? value : undefined;
+}
+
+function text(
+  value: unknown,
+  message: string,
+  fields: ErrorFields,
+  key: string,
+): string {
+  if (typeof value !== 'string' || !value.trim()) {
+    fields[key] = message;
+    return '';
+  }
+  return value.trim();
+}
+
+function optionalText(
+  value: unknown,
+  fields: ErrorFields,
+  key: string,
+): string | null {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (typeof value !== 'string') {
+    fields[key] = 'Must be text';
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed || null;
+}
+
+function emailField(value: unknown, fields: ErrorFields): string | null {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (typeof value !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) {
+    fields.email = 'A valid email is required';
+    return null;
+  }
+  return value.trim().toLowerCase();
+}
+
+function enumField(
+  value: unknown,
+  allowed: Set<string>,
+  fallback: string,
+  fields: ErrorFields,
+  key: string,
+  message: string,
+): string {
+  if (value === undefined) {
+    return fallback;
+  }
+  if (typeof value !== 'string' || !allowed.has(value)) {
+    fields[key] = message;
+    return fallback;
+  }
+  return value;
+}
+
+function tagsField(value: unknown, fields: ErrorFields): string[] {
+  if (value === undefined) {
+    return [];
+  }
+  if (!Array.isArray(value) || !value.every((tag) => typeof tag === 'string')) {
+    fields.tags = 'Tags must be a list of strings';
+    return [];
+  }
+
+  return [...new Set(value.map((tag) => tag.trim().toLowerCase()).filter(Boolean))];
+}
+
+function parseTagQuery(value: string | undefined): string[] | null {
+  if (!value) {
+    return null;
+  }
+  return [...new Set(value.split(',').map((tag) => tag.trim().toLowerCase()).filter(Boolean))];
+}
+
+function validation(fields: ErrorFields): ApiError {
+  return new ApiError(400, 'validation_error', 'Validation failed', fields);
+}
+
+function notFound(): ApiError {
+  return new ApiError(404, 'not_found', 'Lead not found');
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}

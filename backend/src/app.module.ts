@@ -5,11 +5,18 @@ import { AuthModule } from './auth/auth.module';
 import { ErrorEnvelopeFilter } from './common/error-envelope.filter';
 import { DatabaseModule } from './database/database.module';
 import { HealthController } from './health/health.controller';
+import { LeadsModule } from './leads/leads.module';
 import { SettingsModule } from './settings/settings.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
-  imports: [DatabaseModule, AuthModule, UsersModule, SettingsModule],
+  imports: [
+    DatabaseModule,
+    AuthModule,
+    UsersModule,
+    SettingsModule,
+    LeadsModule,
+  ],
   controllers: [HealthController],
   providers: [
     {

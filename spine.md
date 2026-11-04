@@ -19,7 +19,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 001 | Bootable stack | AFK | — | `done` | `feat(001)` |
 | 002 | Auth + shell | AFK | 001 | `done` | `feat(002)` |
 | 003 | RBAC + users + settings | AFK | 002 | `done` | `feat(003)` |
-| 004 | Leads CRUD | AFK | 003 | `todo` | — |
+| 004 | Leads CRUD | AFK | 003 | `done` | `feat(004)` |
 | 005 | Lead capture + duplicates | AFK | 004 | `todo` | — |
 | 006 | Lead scoring | AFK | 004 | `todo` | — |
 | 007 | Lead enrichment | AFK | 006 | `todo` | — |
@@ -67,6 +67,12 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 003 | Settings defaults persist; every role reads, only admins write | green |
 | 2026-11-04 | 003 | Profile name/password updates persist and require the current password | green |
 | 2026-11-04 | 003 | UI smoke: admin manages people/settings; rep sees read-only org and no People | green |
+| 2026-11-04 | 004 | Creates a rep-owned lead with defaults, normalized tags, and validation errors | green |
+| 2026-11-04 | 004 | Reps only see their own leads; managers/admins see team and unassigned records | green |
+| 2026-11-04 | 004 | Updates, owner assignment, and cross-owner refusal at the API boundary | green |
+| 2026-11-04 | 004 | Search, status/source/owner/tag filters, sorting, and pagination | green |
+| 2026-11-04 | 004 | Archive hides leads from lists; hard delete is admin-only | green |
+| 2026-11-04 | 004 | UI smoke: create → detail → edit → archive; admin owner picker and timeline | green |
 
 ## Completion log
 
@@ -77,6 +83,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 001 | Bootable stack: compose (frontend, backend, Postgres 16), startup migrations + idempotent seed, `/health`, README, `.env.example` | `feat(001)` |
 | 2026-11-04 | 002 | Auth + shell: login/refresh/me/logout, Argon2id, rate limit, protected shell with five module placeholders | `feat(002)` |
 | 2026-11-04 | 003 | RBAC + users + settings: policy module enforced by a guard, admin user management with guardrails, org settings, self-service profile, Settings UI | `feat(003)` |
+| 2026-11-04 | 004 | Leads: CRUD, role-scoped visibility, owner assignment, search/filter/sort/pagination, archive/hard delete, list + create + detail UI with timeline | `feat(004)` |
 
 ## Notes
 
@@ -91,3 +98,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 003 policy lives in `backend/src/policy/policy.ts` (`authorize(actor, action, resource)`), enforced by `PolicyGuard` + `@RequirePolicy`. Profile self-service uses the `profile` resource; user administration uses `user`.
 - 003 `working_hours` is stored as `{ days: [1-7], start: 'HH:MM', end: 'HH:MM' }` (ISO weekdays). Readable by every role, writable by admins only.
 - 003 last-admin guard covers both deactivation and demotion away from `admin`; self-deactivation is refused separately.
+- 004 archive is a soft delete (`archived_at`); hard delete is admin-only and refuses when a linked opportunity exists (checked once the `opportunities` table exists).
+- 004 timeline events are derived from `created_at`/`updated_at`/`archived_at`; issue `011` adds real activity events alongside them.
+- 004 `/leads/owners` returns assignable owners (sales reps see only themselves) so assignment does not require user-administration access.
+- 004 list visibility is enforced in SQL: sales reps are always scoped to `owner_id = actor.id`, regardless of query filters.

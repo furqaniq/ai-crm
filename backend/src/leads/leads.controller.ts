@@ -1,0 +1,76 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { Request } from 'express';
+import { AuthGuard } from '../auth/auth.guard';
+import { AuthUser } from '../auth/auth.service';
+import { Actor, Role } from '../policy/policy';
+import { LeadsService } from './leads.service';
+
+type AuthedRequest = Request & { user: AuthUser };
+
+@Controller('leads')
+@UseGuards(AuthGuard)
+export class LeadsController {
+  constructor(private readonly leads: LeadsService) {}
+
+  @Get('owners')
+  owners(@Req() request: AuthedRequest) {
+    return this.leads.owners(actor(request));
+  }
+
+  @Get()
+  list(
+    @Req() request: AuthedRequest,
+    @Query() query: Record<string, unknown>,
+  ) {
+    return this.leads.list(actor(request), query ?? {});
+  }
+
+  @Post()
+  create(
+    @Req() request: AuthedRequest,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.leads.create(actor(request), body ?? {});
+  }
+
+  @Get(':id')
+  detail(@Req() request: AuthedRequest, @Param('id') id: string) {
+    return this.leads.detail(actor(request), id);
+  }
+
+  @Patch(':id')
+  update(
+    @Req() request: AuthedRequest,
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.leads.update(actor(request), id, body ?? {});
+  }
+
+  @Post(':id/archive')
+  @HttpCode(200)
+  archive(@Req() request: AuthedRequest, @Param('id') id: string) {
+    return this.leads.archive(actor(request), id);
+  }
+
+  @Delete(':id')
+  remove(@Req() request: AuthedRequest, @Param('id') id: string) {
+    return this.leads.remove(actor(request), id);
+  }
+}
+
+function actor(request: AuthedRequest): Actor {
+  return { id: request.user.id, role: request.user.role as Role };
+}

@@ -110,15 +110,6 @@ const NAV = [
   },
 ];
 
-const TITLES: Record<string, string> = {
-  '/dashboard': 'Dashboard',
-  '/leads': 'Leads',
-  '/pipelines': 'Pipelines',
-  '/bookings': 'Bookings',
-  '/agent': 'AI Agent',
-  '/settings': 'Settings',
-};
-
 const ROLE_LABELS: Record<string, string> = {
   admin: 'Admin',
   manager: 'Manager',
@@ -151,7 +142,11 @@ export default function AppLayout({
     router.replace('/login');
   }
 
-  const title = TITLES[pathname] ?? 'Relay';
+  const title =
+    NAV.find(
+      (item) =>
+        pathname === item.href || pathname.startsWith(`${item.href}/`),
+    )?.label ?? 'Relay';
   const initials = user.name
     .split(' ')
     .map((part) => part[0])
