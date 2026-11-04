@@ -20,7 +20,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 002 | Auth + shell | AFK | 001 | `done` | `feat(002)` |
 | 003 | RBAC + users + settings | AFK | 002 | `done` | `feat(003)` |
 | 004 | Leads CRUD | AFK | 003 | `done` | `feat(004)` |
-| 005 | Lead capture + duplicates | AFK | 004 | `todo` | — |
+| 005 | Lead capture + duplicates | AFK | 004 | `done` | `feat(005)` |
 | 006 | Lead scoring | AFK | 004 | `todo` | — |
 | 007 | Lead enrichment | AFK | 006 | `todo` | — |
 | 008 | Pipelines + stages | AFK | 002 | `todo` | — |
@@ -73,6 +73,11 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 004 | Search, status/source/owner/tag filters, sorting, and pagination | green |
 | 2026-11-04 | 004 | Archive hides leads from lists; hard delete is admin-only | green |
 | 2026-11-04 | 004 | UI smoke: create → detail → edit → archive; admin owner picker and timeline | green |
+| 2026-11-04 | 005 | Public form creates an unassigned web lead; origin check, honeypot, and 10/hr IP limit | green |
+| 2026-11-04 | 005 | Authenticated REST capture creates source `api` leads | green |
+| 2026-11-04 | 005 | Duplicate email/phone warnings return candidates and block creation until confirmed | green |
+| 2026-11-04 | 005 | Duplicate detection applies to REST capture and ignores archived leads | green |
+| 2026-11-04 | 005 | UI smoke: public form, duplicate warning with override, admin list shows source `web` | green |
 
 ## Completion log
 
@@ -84,6 +89,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 002 | Auth + shell: login/refresh/me/logout, Argon2id, rate limit, protected shell with five module placeholders | `feat(002)` |
 | 2026-11-04 | 003 | RBAC + users + settings: policy module enforced by a guard, admin user management with guardrails, org settings, self-service profile, Settings UI | `feat(003)` |
 | 2026-11-04 | 004 | Leads: CRUD, role-scoped visibility, owner assignment, search/filter/sort/pagination, archive/hard delete, list + create + detail UI with timeline | `feat(004)` |
+| 2026-11-04 | 005 | Lead capture: public `POST /public/leads` + `/capture` page with abuse protection, authenticated `POST /leads/capture`, duplicate email/phone warnings with explicit override | `feat(005)` |
 
 ## Notes
 
@@ -102,3 +108,8 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 004 timeline events are derived from `created_at`/`updated_at`/`archived_at`; issue `011` adds real activity events alongside them.
 - 004 `/leads/owners` returns assignable owners (sales reps see only themselves) so assignment does not require user-administration access.
 - 004 list visibility is enforced in SQL: sales reps are always scoped to `owner_id = actor.id`, regardless of query filters.
+- 005 public capture is `POST /public/leads` (page `/capture`): unassigned, `source: web`, `status: new`, 10 submissions/hour per IP, `website` honeypot, and an origin allowlist from `PUBLIC_CAPTURE_ORIGINS` (default localhost 3000/3002).
+- 005 authenticated capture is `POST /leads/capture`: unassigned, `source: api`, `status: new`; assignment happens through the leads API.
+- 005 duplicate matching normalizes email (trim/lowercase) and phone (digits only), excludes archived leads, and returns minimal candidates `{id, first_name, last_name, company}`. The warning response is `200 {duplicate:true,candidates}`; resubmit with `duplicate_confirmed: true` to create.
+- 005 public submissions rate-limit on `X-Forwarded-For` (falling back to `req.ip`) so the Next `/api` proxy does not collapse all clients into one bucket.
+- 005 seed/demo lead list is kept clean by archiving integration-test leads in `afterAll`; archived rows remain in the database.

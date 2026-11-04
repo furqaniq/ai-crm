@@ -22,6 +22,13 @@ export interface OwnerOption {
   role: string;
 }
 
+export interface DuplicateCandidate {
+  id: string;
+  first_name: string;
+  last_name: string;
+  company: string | null;
+}
+
 export const SOURCE_OPTIONS = [
   { value: 'manual', label: 'Manual' },
   { value: 'web', label: 'Web form' },

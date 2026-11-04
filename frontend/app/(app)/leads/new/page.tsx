@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { apiFetch } from '@/lib/api';
 import { responseError } from '@/lib/ui';
 import {
+  DuplicateCandidate,
   emptyLeadValues,
   LeadForm,
   LeadValues,
@@ -19,6 +20,8 @@ export default function NewLeadPage() {
   const [owners, setOwners] = useState<OwnerOption[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [duplicate, setDuplicate] = useState<DuplicateCandidate[] | null>(null);
+  const [pending, setPending] = useState<LeadValues | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,14 +40,29 @@ export default function NewLeadPage() {
     };
   }, []);
 
-  async function handleSubmit(values: LeadValues) {
+  async function submit(values: LeadValues, duplicateConfirmed: boolean) {
     setBusy(true);
     setError(null);
+    setDuplicate(null);
 
     const response = await apiFetch('/leads', {
       method: 'POST',
-      body: JSON.stringify(valuesToPayload(values)),
+      body: JSON.stringify({
+        ...valuesToPayload(values),
+        ...(duplicateConfirmed ? { duplicate_confirmed: true } : {}),
+      }),
     });
+
+    if (response.status === 200) {
+      const data = await response.json();
+
+      if (data.duplicate) {
+        setDuplicate(data.candidates as DuplicateCandidate[]);
+        setPending(values);
+        setBusy(false);
+        return;
+      }
+    }
 
     if (!response.ok) {
       setError(await responseError(response));
@@ -64,6 +82,39 @@ export default function NewLeadPage() {
       </div>
 
       <div className="settings-panel">
+        {duplicate && (
+          <div className="notice notice--error duplicate-warning" role="status">
+            <strong>Possible duplicate found.</strong>
+            <p>These leads already match that email or phone number:</p>
+            <ul>
+              {duplicate.map((candidate) => (
+                <li key={candidate.id}>
+                  {candidate.first_name} {candidate.last_name}
+                  {candidate.company ? ` · ${candidate.company}` : ''}
+                </li>
+              ))}
+            </ul>
+            <div className="form-actions">
+              <button
+                type="button"
+                className="btn btn--sm"
+                disabled={busy || !pending}
+                onClick={() => pending && void submit(pending, true)}
+              >
+                Create anyway
+              </button>
+              <button
+                type="button"
+                className="btn btn--sm btn--ghost"
+                disabled={busy}
+                onClick={() => setDuplicate(null)}
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
         <LeadForm
           initial={emptyLeadValues(user?.id ?? '')}
           owners={owners}
@@ -71,7 +122,7 @@ export default function NewLeadPage() {
           submitLabel="Create lead"
           busy={busy}
           error={error}
-          onSubmit={handleSubmit}
+          onSubmit={(values) => void submit(values, false)}
         />
       </div>
     </section>

@@ -9,9 +9,10 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
-import { Request } from 'express';
+import { Request, Response } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
 import { AuthUser } from '../auth/auth.service';
 import { Actor, Role } from '../policy/policy';
@@ -38,11 +39,33 @@ export class LeadsController {
   }
 
   @Post()
-  create(
+  async create(
     @Req() request: AuthedRequest,
     @Body() body: Record<string, unknown>,
+    @Res({ passthrough: true }) response: Response,
   ) {
-    return this.leads.create(actor(request), body ?? {});
+    const result = await this.leads.create(actor(request), body ?? {});
+
+    if ('duplicate' in result) {
+      response.status(200);
+    }
+
+    return result;
+  }
+
+  @Post('capture')
+  async capture(
+    @Req() request: AuthedRequest,
+    @Body() body: Record<string, unknown>,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.leads.capture(actor(request), body ?? {});
+
+    if ('duplicate' in result) {
+      response.status(200);
+    }
+
+    return result;
   }
 
   @Get(':id')

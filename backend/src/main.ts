@@ -24,6 +24,7 @@ async function bootstrap(): Promise<void> {
   await prepareDatabase();
 
   const app = await NestFactory.create(AppModule);
+  app.getHttpAdapter().getInstance().set('trust proxy', true);
   app.enableCors({ origin: true, credentials: true });
   const port = Number(process.env.BACKEND_PORT ?? process.env.PORT ?? 3001);
   await app.listen(port);

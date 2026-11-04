@@ -42,6 +42,39 @@ export interface TimelineEvent {
   at: Date;
 }
 
+export interface DuplicateCandidate {
+  id: string;
+  first_name: string;
+  last_name: string;
+  company: string | null;
+}
+
+export type CreateResult =
+  | { lead: Lead; timeline: TimelineEvent[] }
+  | { duplicate: true; candidates: DuplicateCandidate[] };
+
+interface CreatePayload {
+  first_name: string;
+  last_name: string;
+  company: string | null;
+  email: string | null;
+  phone: string | null;
+  source: string;
+  status: string;
+  owner_id: string | null;
+  tags: string[];
+  notes: string | null;
+}
+
+interface CreateOptions {
+  owner: 'actor' | null;
+  source: 'input' | string;
+  status: 'input' | string;
+}
+
+const PUBLIC_RATE_WINDOW_MS = 3_600_000;
+const PUBLIC_RATE_LIMIT = 10;
+
 const SOURCES = new Set([
   'web',
   'referral',
@@ -69,6 +102,11 @@ const UUID =
 
 @Injectable()
 export class LeadsService {
+  private readonly publicAttempts = new Map<
+    string,
+    { count: number; resetAt: number }
+  >();
+
   constructor(private readonly db: DatabaseService) {}
 
   async list(actor: Actor, query: Record<string, unknown>) {
@@ -198,49 +236,59 @@ export class LeadsService {
     return { items: result.rows };
   }
 
-  async create(actor: Actor, body: Record<string, unknown>) {
-    const fields: ErrorFields = {};
-    const first_name = text(body.first_name, 'First name is required', fields, 'first_name');
-    const last_name = text(body.last_name, 'Last name is required', fields, 'last_name');
-    const company = optionalText(body.company, fields, 'company');
-    const email = emailField(body.email, fields);
-    const phone = optionalText(body.phone, fields, 'phone');
-    const notes = optionalText(body.notes, fields, 'notes');
-    const source = enumField(body.source, SOURCES, 'manual', fields, 'source', 'Unknown lead source');
-    const status = enumField(body.status, STATUSES, 'new', fields, 'status', 'Unknown lead status');
-    const tags = tagsField(body.tags, fields);
-    const ownerId = await this.ownerField(
-      actor,
-      body.owner_id,
-      true,
-      actor.id,
-      fields,
-    );
+  async create(
+    actor: Actor,
+    body: Record<string, unknown>,
+  ): Promise<CreateResult> {
+    const payload = await this.buildCreate(actor, body, {
+      owner: 'actor',
+      source: 'input',
+      status: 'input',
+    });
 
-    if (Object.keys(fields).length > 0) {
-      throw validation(fields);
+    return this.insertLead(actor, payload, body.duplicate_confirmed === true);
+  }
+
+  async capture(
+    actor: Actor,
+    body: Record<string, unknown>,
+  ): Promise<CreateResult> {
+    const payload = await this.buildCreate(actor, body, {
+      owner: null,
+      source: 'api',
+      status: 'new',
+    });
+
+    return this.insertLead(actor, payload, body.duplicate_confirmed === true);
+  }
+
+  async publicCapture(
+    body: Record<string, unknown>,
+    ip: string,
+  ): Promise<
+    { ok: true } | { duplicate: true; candidates: DuplicateCandidate[] }
+  > {
+    this.checkPublicRateLimit(ip);
+
+    if (isHoneypot(body)) {
+      return { ok: true };
     }
 
-    const result = await this.db.query<LeadRow>(
-      `INSERT INTO leads
-         (first_name, last_name, company, email, phone, source, status, owner_id, tags, notes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-       RETURNING *`,
-      [
-        first_name,
-        last_name,
-        company,
-        email,
-        phone,
-        source,
-        status,
-        ownerId,
-        tags,
-        notes,
-      ],
-    );
+    const payload = await this.buildCreate(null, body, {
+      owner: null,
+      source: 'web',
+      status: 'new',
+    });
 
-    return this.detail(actor, result.rows[0].id);
+    const candidates = await this.findDuplicates(payload.email, payload.phone);
+
+    if (candidates.length > 0 && body.duplicate_confirmed !== true) {
+      return { duplicate: true, candidates };
+    }
+
+    await this.insert(payload);
+
+    return { ok: true };
   }
 
   async detail(actor: Actor, id: string) {
@@ -409,6 +457,183 @@ export class LeadsService {
     await this.db.query('DELETE FROM leads WHERE id = $1', [id]);
 
     return { ok: true };
+  }
+
+  private async buildCreate(
+    actor: Actor | null,
+    body: Record<string, unknown>,
+    options: CreateOptions,
+  ): Promise<CreatePayload> {
+    const fields: ErrorFields = {};
+    const first_name = text(
+      body.first_name,
+      'First name is required',
+      fields,
+      'first_name',
+    );
+    const last_name = text(
+      body.last_name,
+      'Last name is required',
+      fields,
+      'last_name',
+    );
+    const company = optionalText(body.company, fields, 'company');
+    const email = emailField(body.email, fields);
+    const phone = optionalText(body.phone, fields, 'phone');
+    const notes = optionalText(body.notes, fields, 'notes');
+    const source =
+      options.source === 'input'
+        ? enumField(
+            body.source,
+            SOURCES,
+            'manual',
+            fields,
+            'source',
+            'Unknown lead source',
+          )
+        : options.source;
+    const status =
+      options.status === 'input'
+        ? enumField(
+            body.status,
+            STATUSES,
+            'new',
+            fields,
+            'status',
+            'Unknown lead status',
+          )
+        : options.status;
+    const tags = tagsField(body.tags, fields);
+
+    let ownerId: string | null = null;
+
+    if (options.owner === 'actor') {
+      if (!actor) {
+        throw new Error('An actor is required to assign an owner');
+      }
+      ownerId = await this.ownerField(
+        actor,
+        body.owner_id,
+        true,
+        actor.id,
+        fields,
+      );
+    }
+
+    if (Object.keys(fields).length > 0) {
+      throw validation(fields);
+    }
+
+    return {
+      first_name,
+      last_name,
+      company,
+      email,
+      phone,
+      source,
+      status,
+      owner_id: ownerId,
+      tags,
+      notes,
+    };
+  }
+
+  private async insertLead(
+    actor: Actor,
+    payload: CreatePayload,
+    duplicateConfirmed: boolean,
+  ): Promise<CreateResult> {
+    const candidates = await this.findDuplicates(payload.email, payload.phone);
+
+    if (candidates.length > 0 && !duplicateConfirmed) {
+      return { duplicate: true, candidates };
+    }
+
+    const row = await this.insert(payload);
+    const full = await this.findRow(row.id);
+
+    if (!full) {
+      throw new Error('Created lead could not be read back');
+    }
+
+    return { lead: toLead(full), timeline: timelineFor(full) };
+  }
+
+  private async insert(payload: CreatePayload): Promise<LeadRow> {
+    const result = await this.db.query<LeadRow>(
+      `INSERT INTO leads
+         (first_name, last_name, company, email, phone, source, status, owner_id, tags, notes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING *`,
+      [
+        payload.first_name,
+        payload.last_name,
+        payload.company,
+        payload.email,
+        payload.phone,
+        payload.source,
+        payload.status,
+        payload.owner_id,
+        payload.tags,
+        payload.notes,
+      ],
+    );
+
+    return result.rows[0];
+  }
+
+  private async findDuplicates(
+    email: string | null,
+    phone: string | null,
+  ): Promise<DuplicateCandidate[]> {
+    const conditions: string[] = [];
+    const values: unknown[] = [];
+
+    if (email) {
+      values.push(email.toLowerCase());
+      conditions.push(`lower(email) = $${values.length}`);
+    }
+
+    const digits = phone ? phone.replace(/\D/g, '') : '';
+
+    if (digits) {
+      values.push(digits);
+      conditions.push(`regexp_replace(phone, '\\D', '', 'g') = $${values.length}`);
+    }
+
+    if (conditions.length === 0) {
+      return [];
+    }
+
+    const result = await this.db.query<DuplicateCandidate>(
+      `SELECT id, first_name, last_name, company
+       FROM leads
+       WHERE archived_at IS NULL AND (${conditions.join(' OR ')})
+       ORDER BY created_at DESC
+       LIMIT 5`,
+      values,
+    );
+
+    return result.rows;
+  }
+
+  private checkPublicRateLimit(ip: string): void {
+    const now = Date.now();
+    const entry = this.publicAttempts.get(ip);
+
+    if (!entry || entry.resetAt <= now) {
+      this.publicAttempts.set(ip, {
+        count: 1,
+        resetAt: now + PUBLIC_RATE_WINDOW_MS,
+      });
+      return;
+    }
+
+    entry.count += 1;
+
+    if (entry.count > PUBLIC_RATE_LIMIT) {
+      throw new ApiError(429, 'rate_limited', 'Too many submissions');
+    }
   }
 
   private async ownerField(
@@ -613,6 +838,16 @@ function parseTagQuery(value: string | undefined): string[] | null {
     return null;
   }
   return [...new Set(value.split(',').map((tag) => tag.trim().toLowerCase()).filter(Boolean))];
+}
+
+function isHoneypot(body: Record<string, unknown>): boolean {
+  for (const key of ['website', 'company_website', 'honeypot']) {
+    const value = body?.[key];
+    if (typeof value === 'string' && value.trim()) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function validation(fields: ErrorFields): ApiError {
