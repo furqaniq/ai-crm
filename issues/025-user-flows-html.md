@@ -15,11 +15,12 @@ See PRD section *Solution* and user story 64.
 
 ## Acceptance criteria
 
-- [ ] `user-flows.html` is self-contained (no external runtime dependencies beyond fonts/CDN-safe assets).
-- [ ] It documents lead-to-revenue, booking, AI agent, and dashboard journeys step by step.
-- [ ] The AI agent section shows the prompt input box and slash-command flow.
-- [ ] It matches the shipped product's screens and terminology.
-- [ ] It opens correctly from a local file in a modern browser.
+- [x] `user-flows.html` is self-contained (no external runtime dependencies beyond fonts/CDN-safe assets).
+- [x] It documents lead-to-revenue, booking, AI agent, and dashboard journeys step by step.
+- [x] The AI agent section shows the prompt input box and slash-command flow.
+- [x] It matches the shipped product's screens and terminology.
+- [x] It opens correctly from a local file in a modern browser.
+- [x] AI test prompts and use cases are included for walkthroughs and manual testing.
 
 ## Blocked by
 

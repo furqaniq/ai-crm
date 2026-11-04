@@ -75,8 +75,19 @@ npx playwright test
 
 The suite starts its own deterministic fake LLM, backend on `3101`, and Next dev server on `3102`. It creates the local `ai_crm_e2e` database on first run and resets only that database before each spec, so the dev database is untouched. Chromium runs headless; install it with `npx playwright install chromium` if the cache is missing. No external model or font request is required.
 
+## Client walkthrough
+
+Open `user-flows.html` directly in a browser. It is a single self-contained file with embedded screenshots, fonts, step-by-step journeys, and copy-ready AI test prompts. To refresh the screenshots after UI changes:
+
+```bash
+npm run capture:flows
+```
+
+Then re-embed the updated images in `user-flows.html`. The capture run uses the same deterministic fake LLM and isolated `ai_crm_e2e` database as the Playwright suite.
+
 ## More
 
+- Client walkthrough: `user-flows.html`
 - Requirements and PRD: `Requirement.md`, `issues/prd.md`
 - Implementation issues: `issues/`
 - Build progress: `spine.md`

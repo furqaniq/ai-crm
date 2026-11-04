@@ -28,6 +28,7 @@ const backendEnv = {
 
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: ['**/*.capture.spec.ts'],
   timeout: 60_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
