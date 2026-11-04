@@ -2300,3 +2300,19 @@ a { color: var(--cobalt); text-underline-offset: 2px; }
 @media (max-width: 560px) {
   .artifact-form-row { grid-template-columns: 1fr; }
 }
+
+/* ---------- agent write proposals ---------- */
+
+.proposal-before {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.proposal-after { font-weight: 620; }
+.proposal-arrow { color: var(--muted); }
+.proposal-status {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--won);
+}
+.proposal-status--error { color: var(--signal-ink); }
+.proposal-diff dd { overflow-wrap: anywhere; }

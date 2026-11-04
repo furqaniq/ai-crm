@@ -1,6 +1,8 @@
 import {
   Body,
   Controller,
+  HttpCode,
+  Param,
   Post,
   Req,
   Res,
@@ -10,6 +12,7 @@ import { Request, Response } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
 import { AuthUser } from '../auth/auth.service';
 import { Actor, Role } from '../policy/policy';
+import { AgentProposalsService } from './agent-proposals.service';
 import { AgentService } from './agent.service';
 
 type AuthedRequest = Request & { user: AuthUser };
@@ -17,7 +20,28 @@ type AuthedRequest = Request & { user: AuthUser };
 @Controller('agent')
 @UseGuards(AuthGuard)
 export class AgentController {
-  constructor(private readonly agent: AgentService) {}
+  constructor(
+    private readonly agent: AgentService,
+    private readonly proposals: AgentProposalsService,
+  ) {}
+
+  @Post('proposals/:id/confirm')
+  @HttpCode(200)
+  confirmProposal(
+    @Req() request: AuthedRequest,
+    @Param('id') id: string,
+  ) {
+    return this.proposals.confirm(actor(request), id);
+  }
+
+  @Post('proposals/:id/dismiss')
+  @HttpCode(200)
+  dismissProposal(
+    @Req() request: AuthedRequest,
+    @Param('id') id: string,
+  ) {
+    return this.proposals.dismiss(actor(request), id);
+  }
 
   @Post('chat')
   async chat(

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '@/lib/api';
-import { responseError } from '@/lib/ui';
+import { formatDateTime, responseError } from '@/lib/ui';
 
 interface AgentArtifact {
   kind: 'summary' | 'draft' | 'next_action' | 'score_explanation';
@@ -30,6 +30,20 @@ interface ToolEvent {
   error?: string;
 }
 
+interface AgentProposal {
+  id: string;
+  op: 'create' | 'update' | 'move_stage';
+  entity: 'lead' | 'opportunity' | 'activity' | 'booking';
+  record_id: string | null;
+  record_name: string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown>;
+  created_at: string;
+  expires_at: string;
+  expected_updated_at?: string | null;
+  status?: string;
+}
+
 const SUGGESTIONS = [
   'Which leads have had no activity in 14 days?',
   'Show me the open deals in the pipeline',
@@ -45,6 +59,12 @@ const TOOL_LABELS: Record<string, string> = {
   draft_followup: 'Draft context',
   next_best_action: 'Deal context',
   explain_lead_score: 'Score factors',
+  create_lead: 'Create lead proposal',
+  update_lead: 'Update lead proposal',
+  update_opportunity: 'Update deal proposal',
+  move_opportunity_stage: 'Stage move proposal',
+  create_activity: 'Activity proposal',
+  create_booking: 'Booking proposal',
 };
 
 export default function AgentPage() {
@@ -54,6 +74,7 @@ export default function AgentPage() {
   const [status, setStatus] = useState('Ready');
   const [toolEvents, setToolEvents] = useState<ToolEvent[]>([]);
   const [interactionId, setInteractionId] = useState<string | null>(null);
+  const [proposal, setProposal] = useState<AgentProposal | null>(null);
   const [error, setError] = useState<string | null>(null);
   const threadRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -96,6 +117,7 @@ export default function AgentPage() {
     let answer = '';
     let completed = false;
     let failed = false;
+    let proposed = false;
 
     const updateAssistant = (
       content: string,
@@ -142,6 +164,16 @@ export default function AgentPage() {
           return;
         }
 
+        if (event === 'proposal') {
+          const next = parseProposal(data);
+          if (next) {
+            proposed = true;
+            setProposal(next);
+            setStatus('Waiting on your confirmation');
+          }
+          return;
+        }
+
         if (event === 'delta') {
           answer += typeof data.text === 'string' ? data.text : '';
           updateAssistant(answer);
@@ -159,7 +191,14 @@ export default function AgentPage() {
               ? data.interaction_id
               : null,
           );
-          setStatus('Ready');
+          const doneProposal = parseProposal(data.proposal);
+          if (doneProposal) {
+            proposed = true;
+            setProposal(doneProposal);
+            setStatus('Waiting on your confirmation');
+          } else {
+            setStatus('Ready');
+          }
           return;
         }
 
@@ -199,7 +238,7 @@ export default function AgentPage() {
     } finally {
       setStreaming(false);
 
-      if (completed) {
+      if (completed && !proposed) {
         setStatus('Ready');
       }
 
@@ -222,6 +261,7 @@ export default function AgentPage() {
     setStatus('Ready');
     setToolEvents([]);
     setInteractionId(null);
+    setProposal(null);
     setError(null);
     inputRef.current?.focus();
   }
@@ -233,8 +273,9 @@ export default function AgentPage() {
           <div className="msg msg--agent agent-intro">
             <p>
               I&apos;m Relay. Ask me to summarize a record, draft a follow-up,
-              recommend a next step, or explain a lead score. I read your CRM
-              data before answering, and every prompt is logged.
+              recommend a next step, or explain a lead score. I can prepare
+              changes too, but nothing changes until you confirm the proposal.
+              Every prompt is logged.
             </p>
           </div>
 
@@ -308,18 +349,39 @@ export default function AgentPage() {
             </button>
           </form>
           <p className="composer-note">
-            Enter to send · Relay reads before answering · saved actions
-            require your confirmation
+            Enter to send · writes arrive as proposals · nothing changes until
+            you confirm
           </p>
         </div>
       </div>
 
       <aside className="agent-side" aria-label="Agent activity and status">
+        {proposal && (
+          <div>
+            <div className="panel-head">
+              <h2 className="panel-title">Waiting on you</h2>
+              <span className="panel-meta">1 proposal</span>
+            </div>
+            <ProposalPanel
+              proposal={proposal}
+              onResolved={(state) => {
+                setStatus(
+                  state === 'applied'
+                    ? 'Change applied'
+                    : state === 'dismissed'
+                      ? 'Proposal dismissed'
+                      : 'Proposal expired',
+                );
+              }}
+            />
+          </div>
+        )}
+
         <div>
           <div className="panel-head">
-            <h2 className="panel-title">Grounded reads</h2>
+            <h2 className="panel-title">Agent activity</h2>
             <span className="panel-meta">
-              {toolEvents.length} {toolEvents.length === 1 ? 'read' : 'reads'}
+              {toolEvents.length} {toolEvents.length === 1 ? 'step' : 'steps'}
             </span>
           </div>
 
@@ -343,7 +405,8 @@ export default function AgentPage() {
             </div>
           ) : (
             <p className="agent-side-empty">
-              Ask a question and Relay&apos;s CRM reads will appear here.
+              Ask a question or request a change; Relay&apos;s reads and
+              proposals will appear here.
             </p>
           )}
         </div>
@@ -351,7 +414,7 @@ export default function AgentPage() {
         <div>
           <div className="panel-head">
             <h2 className="panel-title">Session</h2>
-            <span className="panel-meta">Read-only agent</span>
+            <span className="panel-meta">Confirmation required</span>
           </div>
           <div className="agent-session">
             <div>
@@ -388,6 +451,165 @@ export default function AgentPage() {
         </div>
       </aside>
     </section>
+  );
+}
+
+function ProposalPanel({
+  proposal,
+  onResolved,
+}: {
+  proposal: AgentProposal;
+  onResolved: (state: 'applied' | 'dismissed' | 'expired') => void;
+}) {
+  const [state, setState] = useState<
+    'pending' | 'applying' | 'dismissing' | 'applied' | 'dismissed' | 'expired'
+  >(
+    new Date(proposal.expires_at).getTime() <= Date.now()
+      ? 'expired'
+      : 'pending',
+  );
+  const [result, setResult] = useState<Record<string, unknown> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function resolve(action: 'confirm' | 'dismiss') {
+    setState(action === 'confirm' ? 'applying' : 'dismissing');
+    setError(null);
+
+    const response = await apiFetch(
+      `/agent/proposals/${proposal.id}/${action}`,
+      { method: 'POST' },
+    );
+    const body = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      const code =
+        body &&
+        typeof body === 'object' &&
+        'error' in body &&
+        typeof body.error === 'object' &&
+        body.error !== null &&
+        'code' in body.error
+          ? String(body.error.code)
+          : 'agent_error';
+      const message =
+        body &&
+        typeof body === 'object' &&
+        'error' in body &&
+        typeof body.error === 'object' &&
+        body.error !== null &&
+        'message' in body.error
+          ? String(body.error.message)
+          : 'The proposal could not be resolved.';
+
+      setError(message);
+
+      if (code === 'proposal_expired') {
+        setState('expired');
+        onResolved('expired');
+      } else if (code === 'proposal_dismissed') {
+        setState('dismissed');
+        onResolved('dismissed');
+      } else {
+        setState('pending');
+      }
+
+      return;
+    }
+
+    if (action === 'dismiss') {
+      setState('dismissed');
+      onResolved('dismissed');
+      return;
+    }
+
+    setResult(
+      body && typeof body === 'object' && 'result' in body
+        ? (body.result as Record<string, unknown>)
+        : null,
+    );
+    setState('applied');
+    onResolved('applied');
+  }
+
+  const title = proposalTitle(proposal);
+  const recordHref = proposalResultHref(proposal, result);
+
+  return (
+    <div className="proposal-card">
+      <p className="proposal-title">{title}</p>
+      <p className="proposal-note">
+        {proposal.record_name ? `${proposal.record_name} · ` : ''}
+        Expires {formatDateTime(proposal.expires_at)}
+      </p>
+
+      <dl className="proposal-diff">
+        {Object.entries(proposal.after).map(([key, value]) => (
+          <div className="proposal-line" key={key}>
+            <dt>{proposalFieldLabel(key)}</dt>
+            <dd>
+              {proposal.before && key in proposal.before && (
+                <>
+                  <span className="proposal-before">
+                    {proposalValue(key, proposal.before[key])}
+                  </span>
+                  <span className="proposal-arrow"> → </span>
+                </>
+              )}
+              <span className="proposal-after">
+                {proposalValue(key, value)}
+              </span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      {state === 'applied' && (
+        <p className="proposal-status" role="status">
+          Applied and logged.{' '}
+          {recordHref && (
+            <Link className="agent-artifact-link" href={recordHref}>
+              Open record →
+            </Link>
+          )}
+        </p>
+      )}
+      {state === 'dismissed' && (
+        <p className="proposal-status" role="status">
+          Dismissed. Nothing was changed.
+        </p>
+      )}
+      {state === 'expired' && (
+        <p className="proposal-status proposal-status--error" role="status">
+          Expired. Nothing was changed.
+        </p>
+      )}
+      {error && (
+        <p className="agent-artifact-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {(state === 'pending' || state === 'applying' || state === 'dismissing') && (
+        <div className="proposal-actions">
+          <button
+            type="button"
+            className="btn btn--sm"
+            disabled={state !== 'pending'}
+            onClick={() => void resolve('confirm')}
+          >
+            {state === 'applying' ? 'Applying…' : 'Apply'}
+          </button>
+          <button
+            type="button"
+            className="btn btn--sm btn--ghost"
+            disabled={state !== 'pending'}
+            onClick={() => void resolve('dismiss')}
+          >
+            {state === 'dismissing' ? 'Dismissing…' : 'Dismiss'}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -732,6 +954,182 @@ function parseBlock(
 
 function newId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function parseProposal(value: unknown): AgentProposal | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+
+  const proposal = value as Record<string, unknown>;
+
+  if (
+    typeof proposal.id !== 'string' ||
+    (proposal.op !== 'create' &&
+      proposal.op !== 'update' &&
+      proposal.op !== 'move_stage') ||
+    (proposal.entity !== 'lead' &&
+      proposal.entity !== 'opportunity' &&
+      proposal.entity !== 'activity' &&
+      proposal.entity !== 'booking') ||
+    typeof proposal.after !== 'object' ||
+    proposal.after === null ||
+    typeof proposal.created_at !== 'string' ||
+    typeof proposal.expires_at !== 'string'
+  ) {
+    return null;
+  }
+
+  return {
+    id: proposal.id,
+    op: proposal.op,
+    entity: proposal.entity,
+    record_id:
+      typeof proposal.record_id === 'string' ? proposal.record_id : null,
+    record_name:
+      typeof proposal.record_name === 'string' ? proposal.record_name : null,
+    before:
+      typeof proposal.before === 'object' && proposal.before !== null
+        ? (proposal.before as Record<string, unknown>)
+        : null,
+    after: proposal.after as Record<string, unknown>,
+    created_at: proposal.created_at,
+    expires_at: proposal.expires_at,
+    expected_updated_at:
+      typeof proposal.expected_updated_at === 'string'
+        ? proposal.expected_updated_at
+        : null,
+    status: typeof proposal.status === 'string' ? proposal.status : undefined,
+  };
+}
+
+function proposalTitle(proposal: AgentProposal): string {
+  if (proposal.op === 'move_stage') {
+    return 'Move deal stage';
+  }
+
+  if (proposal.op === 'create') {
+    return proposal.entity === 'booking'
+      ? 'Book a meeting'
+      : `Create ${proposal.entity}`;
+  }
+
+  return `Update ${proposal.entity}`;
+}
+
+const PROPOSAL_LABELS: Record<string, string> = {
+  first_name: 'First name',
+  last_name: 'Last name',
+  company: 'Company',
+  company_domain: 'Domain',
+  company_size: 'Company size',
+  email: 'Email',
+  phone: 'Phone',
+  source: 'Source',
+  status: 'Status',
+  tags: 'Tags',
+  notes: 'Notes',
+  title: 'Title',
+  value: 'Value',
+  expected_close_date: 'Close date',
+  probability: 'Probability',
+  stage: 'Stage',
+  type: 'Type',
+  subject: 'Subject',
+  due_at: 'Due',
+  related: 'Related record',
+  meeting_type: 'Meeting type',
+  start_at: 'Start',
+  lead: 'Lead',
+  opportunity: 'Opportunity',
+};
+
+function proposalFieldLabel(key: string): string {
+  return (
+    PROPOSAL_LABELS[key] ??
+    key
+      .split('_')
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(' ')
+  );
+}
+
+function proposalValue(key: string, value: unknown): string {
+  if (value === null || value === undefined || value === '') {
+    return '—';
+  }
+
+  if (key === 'probability') {
+    return `${String(value)}%`;
+  }
+
+  if (Array.isArray(value)) {
+    return value.join(', ') || '—';
+  }
+
+  if (typeof value === 'object') {
+    return JSON.stringify(value);
+  }
+
+  if (
+    (key.endsWith('_at') || key === 'expected_close_date') &&
+    typeof value === 'string' &&
+    !Number.isNaN(Date.parse(value))
+  ) {
+    return formatDateTime(value);
+  }
+
+  return String(value);
+}
+
+function proposalResultHref(
+  proposal: AgentProposal,
+  result: Record<string, unknown> | null,
+): string | null {
+  if (!result) {
+    return proposal.record_id
+      ? proposal.entity === 'lead'
+        ? `/leads/${proposal.record_id}`
+        : proposal.entity === 'opportunity'
+          ? `/pipelines/opportunities/${proposal.record_id}`
+          : null
+      : null;
+  }
+
+  const lead = result.lead as { id?: unknown } | undefined;
+
+  if (lead && typeof lead.id === 'string') {
+    return `/leads/${lead.id}`;
+  }
+
+  const opportunity = result.opportunity as { id?: unknown } | undefined;
+
+  if (opportunity && typeof opportunity.id === 'string') {
+    return `/pipelines/opportunities/${opportunity.id}`;
+  }
+
+  const activity = result.activity as
+    | { related_type?: unknown; related_id?: unknown }
+    | undefined;
+
+  if (
+    activity &&
+    (activity.related_type === 'lead' ||
+      activity.related_type === 'opportunity') &&
+    typeof activity.related_id === 'string'
+  ) {
+    return activity.related_type === 'lead'
+      ? `/leads/${activity.related_id}`
+      : `/pipelines/opportunities/${activity.related_id}`;
+  }
+
+  const booking = result.booking as { id?: unknown } | undefined;
+
+  if (booking && typeof booking.id === 'string') {
+    return '/bookings';
+  }
+
+  return null;
 }
 
 function parseArtifacts(value: unknown): AgentArtifact[] {

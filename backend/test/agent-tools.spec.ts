@@ -1,4 +1,6 @@
+import { AgentProposalsService } from '../src/agent/agent-proposals.service';
 import { AgentToolsService } from '../src/agent/agent-tools';
+import { BookingsService } from '../src/bookings/bookings.service';
 import { DatabaseService } from '../src/database/database.service';
 import { LeadsService } from '../src/leads/leads.service';
 import { OpportunitiesService } from '../src/opportunities/opportunities.service';
@@ -9,6 +11,8 @@ describe('agent CRM tools', () => {
       {} as LeadsService,
       {} as OpportunitiesService,
       {} as DatabaseService,
+      {} as AgentProposalsService,
+      {} as BookingsService,
     );
 
     const catalog = tools.catalog();
@@ -22,8 +26,32 @@ describe('agent CRM tools', () => {
       'draft_followup',
       'next_best_action',
       'explain_lead_score',
+      'create_lead',
+      'update_lead',
+      'update_opportunity',
+      'move_opportunity_stage',
+      'create_activity',
+      'create_booking',
     ]);
-    expect(catalog.every((tool) => tool.read_only)).toBe(true);
+    expect(
+      catalog
+        .filter((tool) => tool.read_only)
+        .map((tool) => tool.name),
+    ).toEqual([
+      'list_leads',
+      'get_lead',
+      'list_opportunities',
+      'get_opportunity',
+      'summarize_record',
+      'draft_followup',
+      'next_best_action',
+      'explain_lead_score',
+    ]);
+    expect(
+      catalog
+        .filter((tool) => !tool.read_only)
+        .every((tool) => tool.description.includes('proposal')),
+    ).toBe(true);
     expect(catalog.every((tool) => tool.input_schema)).toBe(true);
   });
 
@@ -55,6 +83,8 @@ describe('agent CRM tools', () => {
       { list } as unknown as LeadsService,
       {} as OpportunitiesService,
       { query } as unknown as DatabaseService,
+      {} as AgentProposalsService,
+      {} as BookingsService,
     );
     const actor = { id: 'rep-1', role: 'rep' as const };
 

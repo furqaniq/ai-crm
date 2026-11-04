@@ -34,7 +34,7 @@ Repository: [furqaniq/ai-crm](https://github.com/furqaniq/ai-crm) (private). The
 | 016 | AI insights | AFK | 009, 011 | `done` | `feat(016)` |
 | 017 | AI Agent core | AFK | 004, 009 | `done` | `feat(017)` |
 | 018 | Agent capabilities | AFK | 017 | `done` | `feat(018)` |
-| 019 | Agent writes + confirmation | AFK | 017, 009 | `todo` | — |
+| 019 | Agent writes + confirmation | AFK | 017, 009 | `done` | `feat(019)` |
 | 020 | Composer slash commands | AFK | 017, 018, 019 | `todo` | — |
 | 021 | `/cron` recurring activity | AFK | 011, 020 | `todo` | — |
 | 022 | `/model` admin preference | AFK | 003, 017, 020 | `todo` | — |
@@ -147,6 +147,13 @@ One line per red→green cycle: `issue · behavior · result`.
 | 2026-11-04 | 018 | Score explanation uses the deterministic factors without changing the stored lead score | green |
 | 2026-11-04 | 018 | A missing named record returns a tool error and logs a failed interaction instead of guessing an answer | green |
 | 2026-11-04 | 018 | UI smoke: all four capability cards render; Save as note attaches the draft; Schedule creates an activity only after confirmation; score factors stay visible | green |
+| 2026-11-04 | 019 | A write intent emits a persisted proposal event with before/after diff and changes no CRM record | green |
+| 2026-11-04 | 019 | Proposals carry a 15-minute expiry and the record’s `updated_at`; a missing, expired, or changed record rejects confirmation with 409 and no mutation | green |
+| 2026-11-04 | 019 | Confirming applies exactly the proposed payload through the owning service, logs `agent_action`/`applied`, and a second confirm is idempotent | green |
+| 2026-11-04 | 019 | Dismiss logs `dismissed`, mutates nothing, and later confirmation is blocked | green |
+| 2026-11-04 | 019 | Create lead, create activity, create booking, and move-stage proposals apply only on confirmation; duplicate/conflict failures leave the proposal pending | green |
+| 2026-11-04 | 019 | Proposals are private to the requesting actor | green |
+| 2026-11-04 | 019 | UI smoke: readable before → after diff, Apply/Dismiss, applied/dismissed states, record link, and pending status | green |
 
 ## Completion log
 
@@ -172,6 +179,7 @@ Append one entry per finished issue. Commit and push happen through the Composio
 | 2026-11-04 | 016 | AI insights: pure stale/stuck/high-value/unassigned rules, cached `ai_insights` batches, severity-ordered API + refresh, dashboard priorities panel | `feat(016)` |
 | 2026-11-04 | 017 | AI Agent core: streaming OpenAI-compatible client, SSE chat endpoint, read-only CRM tools with grounding, conversation history, interaction logging, prompt UI + read trace | `feat(017)` |
 | 2026-11-04 | 018 | Agent capabilities: summarize, draft follow-up, next best action, explain score; structured capability artifacts; save-as-note and confirmed scheduling actions; notes API + record notes UI | `feat(018)` |
+| 2026-11-04 | 019 | Agent writes: persisted proposals, six write tools, 15-minute/record-version guards, confirm/dismiss API with idempotency and audit logging, Waiting-on-you diff panel | `feat(019)` |
 
 ## Notes
 
@@ -264,3 +272,12 @@ Append one entry per finished issue. Commit and push happen through the Composio
 - 018 drafts are never sent or saved automatically. The UI renders a draft card with Copy and Save as note; Save as note creates a `notes` row only on click. Next best action renders a Schedule form prefilled with a follow-up task/date; the activity is created only when the user confirms.
 - 018 capabilities stream through the existing chat endpoint and are logged as `agent_chat` interactions. If every selected tool fails, the service emits `tool_error` with the tool message and logs `failed` rather than asking the LLM to improvise.
 - 018 UI: capability cards for summary/draft/next action/score, capability tool labels in the read trace, and the agent session is labelled “Read-only agent” with saved actions requiring confirmation.
+- 019 adds migration `012_agent_proposals.sql`: actor-owned proposals with prompt, op (`create | update | move_stage`), entity (`lead | opportunity | activity | booking`), optional record id/name, before/after/payload JSON, expected `updated_at`, status (`pending | applying | applied | dismissed | expired`), 15-minute expiry, apply result, and resolution interaction link.
+- 019 write tools are `create_lead`, `update_lead`, `update_opportunity`, `move_opportunity_stage`, `create_activity`, and `create_booking`. Each has `read_only: false`; executing one only inserts a pending proposal and returns its event. None calls a mutation path until confirmation.
+- 019 proposal events keep the required `{ id, op, entity, record_id, before, after, created_at }` shape and add `record_name`, `expected_updated_at`, `expires_at`, and `status` for the UI. Update diffs contain only changed fields; move-stage diffs show human-readable stage/probability; create diffs show the proposed record fields.
+- 019 `POST /agent/proposals/:id/confirm` applies through the owning Leads/Opportunities/Activities/Bookings service with the current actor, then stores the result and logs `agent_action` / `applied`. A repeated confirm returns the stored result with `already_applied: true` and does not touch the record or log again.
+- 019 `POST /agent/proposals/:id/dismiss` marks the proposal dismissed, logs `agent_action` / `dismissed`, and changes no CRM data. Applied proposals cannot be dismissed; dismissed proposals cannot be confirmed.
+- 019 version scoping compares the proposal’s captured `updated_at` to the current lead/opportunity at millisecond precision. Expiry or version mismatch marks the proposal `expired` and returns `409 proposal_expired`. Create proposals have no prior record version. Proposals are only visible to the actor who requested them.
+- 019 confirmation uses an atomic `pending → applying` claim so concurrent confirms cannot both apply; failures (duplicate lead, booking conflict, validation) reset the proposal to `pending`. All six write paths use existing module validation and permissions.
+- 019 every chat with a write intent logs action `proposed` and returns the proposal id. A proposal starts a `start` event with `writes_require_confirmation: true`; the proposal is sent as its own SSE `proposal` event and is also included in `done` for resilience.
+- 019 UI adds the “Waiting on you” panel: readable field diff, expiry time, Apply/Dismiss actions, applied/dismissed/expired states, errors, and an Open record link. The session shows “Confirmation required”; no proposal action occurs without the user clicking Apply.

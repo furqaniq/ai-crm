@@ -9,6 +9,7 @@ import {
 } from '../llm/llm';
 import { Actor } from '../policy/policy';
 import { AgentToolsService, CrmTool } from './agent-tools';
+import { ProposalEvent } from './agent-proposals.service';
 
 export interface AgentRequest {
   message: string;
@@ -82,11 +83,15 @@ export class AgentService {
     request: AgentRequest,
     send: (event: string, data: Record<string, unknown>) => void,
   ): Promise<void> {
-    send('start', { read_only: true });
+    send('start', {
+      read_only: true,
+      writes_require_confirmation: true,
+    });
 
     try {
       const planned = await this.plan(request);
       const trace: ToolTrace[] = [];
+      const proposals: ProposalEvent[] = [];
 
       for (const call of planned) {
         const tool = this.tools.get(call.name);
@@ -104,15 +109,61 @@ export class AgentService {
           continue;
         }
 
-        const entry = await this.executeTool(actor, tool, call.arguments);
+        if (!tool.read_only && proposals.length > 0) {
+          continue;
+        }
+
+        const entry = await this.executeTool(
+          actor,
+          tool,
+          call.arguments,
+          request.message,
+        );
         trace.push(entry);
         send('tool_call', publicTrace(entry));
+
+        const proposal = proposalFromEntry(entry);
+
+        if (proposal) {
+          proposals.push(proposal);
+          send('proposal', proposal as unknown as Record<string, unknown>);
+        }
       }
 
       if (trace.length > 0 && trace.every((entry) => !entry.ok)) {
         throw new AgentToolError(
           trace[0].error || 'I could not read the record you named.',
         );
+      }
+
+      if (proposals.length > 0) {
+        const text = proposalMessage(proposals[0]);
+        send('delta', { text });
+        const interactionId = await this.interactions.log({
+          actorId: actor.id,
+          kind: 'agent_chat',
+          prompt: request.message,
+          response: {
+            proposal_id: proposals[0].id,
+            proposals: proposals.map((proposal) => ({
+              id: proposal.id,
+              op: proposal.op,
+              entity: proposal.entity,
+            })),
+          },
+          action: 'proposed',
+          relatedType: proposals[0].entity,
+          relatedId: proposals[0].record_id,
+        });
+
+        send('done', {
+          interaction_id: interactionId,
+          text,
+          proposal: proposals[0],
+          proposals,
+          tool_calls: trace.map(publicTrace),
+        });
+        return;
       }
 
       const messages = this.answerMessages(request, trace);
@@ -204,9 +255,10 @@ export class AgentService {
     actor: Actor,
     tool: CrmTool,
     input: Record<string, unknown>,
+    prompt: string,
   ): Promise<ToolTrace> {
     try {
-      const result = await tool.execute(actor, input);
+      const result = await tool.execute(actor, input, { prompt });
 
       return {
         name: tool.name,
@@ -286,11 +338,13 @@ function parseHistory(
 }
 
 function plannerPrompt(catalog: unknown[]): string {
-  return `You are Relay, an AI CRM assistant. Choose at most ${MAX_TOOL_CALLS} read-only CRM tools that are needed to answer the user's latest question. Never propose writes.
+  return `You are Relay, an AI CRM assistant. Choose at most ${MAX_TOOL_CALLS} CRM tools that are needed for the user's latest request.
+
+Read tools run automatically. Write tools NEVER change data during chat; they create a proposal that the user must explicitly confirm. Choose at most one write tool.
 
 Return only a JSON object in this shape:
 {"tool_calls":[{"name":"<tool name>","arguments":{}}]}
-Return {"tool_calls":[]} when no CRM data is needed.
+Return {"tool_calls":[]} when no CRM data or action is needed.
 
 Tool catalog:
 ${JSON.stringify(catalog)}`;
@@ -354,6 +408,32 @@ function parsePlan(
   return planned.length > 0 ? planned : fallbackPlan(message);
 }
 
+function proposalFromEntry(entry: ToolTrace): ProposalEvent | null {
+  if (
+    !entry.ok ||
+    typeof entry.data !== 'object' ||
+    entry.data === null ||
+    !('proposal' in entry.data) ||
+    typeof entry.data.proposal !== 'object' ||
+    entry.data.proposal === null
+  ) {
+    return null;
+  }
+
+  return entry.data.proposal as ProposalEvent;
+}
+
+function proposalMessage(proposal: ProposalEvent): string {
+  const action =
+    proposal.op === 'create'
+      ? `create this ${proposal.entity}`
+      : proposal.op === 'move_stage'
+        ? 'move this deal'
+        : `update this ${proposal.entity}`;
+
+  return `I prepared a proposal to ${action}. Review the diff in Waiting on you, then apply or dismiss it. Nothing has changed yet.`;
+}
+
 function fallbackPlan(message: string): PlannedToolCall[] {
   const lower = message.toLowerCase();
   const search = extractSearch(message);
@@ -363,6 +443,19 @@ function fallbackPlan(message: string): PlannedToolCall[] {
   )
     ? 'opportunity'
     : 'lead';
+  const move = message.match(/\bmove\s+(.+?)\s+to\s+(.+?)[?.!]*$/i);
+
+  if (move) {
+    return [
+      {
+        name: 'move_opportunity_stage',
+        arguments: {
+          search: move[1].trim().replace(/^the\s+/i, ''),
+          stage_name: move[2].trim(),
+        },
+      },
+    ];
+  }
 
   if (
     /\bexplain\b.*\bscore\b|\bscore\b.*\b(explain|why|reason|factor)/.test(
@@ -530,6 +623,10 @@ function countRecords(data: unknown): number | null {
   }
 
   if ('capability' in data && 'record' in data) {
+    return 1;
+  }
+
+  if ('proposal' in data) {
     return 1;
   }
 

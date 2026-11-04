@@ -1,16 +1,31 @@
 import { Module } from '@nestjs/common';
+import { ActivitiesModule } from '../activities/activities.module';
 import { AiInteractionsService } from '../ai/ai-interactions.service';
 import { AuthModule } from '../auth/auth.module';
+import { BookingsModule } from '../bookings/bookings.module';
 import { LeadsModule } from '../leads/leads.module';
 import { LlmModule } from '../llm/llm.module';
 import { OpportunitiesModule } from '../opportunities/opportunities.module';
 import { AgentController } from './agent.controller';
+import { AgentProposalsService } from './agent-proposals.service';
 import { AgentService } from './agent.service';
 import { AgentToolsService } from './agent-tools';
 
 @Module({
-  imports: [AuthModule, LeadsModule, LlmModule, OpportunitiesModule],
+  imports: [
+    ActivitiesModule,
+    AuthModule,
+    BookingsModule,
+    LeadsModule,
+    LlmModule,
+    OpportunitiesModule,
+  ],
   controllers: [AgentController],
-  providers: [AgentService, AgentToolsService, AiInteractionsService],
+  providers: [
+    AgentService,
+    AgentToolsService,
+    AgentProposalsService,
+    AiInteractionsService,
+  ],
 })
 export class AgentModule {}
