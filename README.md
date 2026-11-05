@@ -35,6 +35,8 @@ Vercel serves the Next.js app from the `frontend/` directory and rewrites `/api/
 
 The Render service uses the free plan, so it sleeps after inactivity; the first request after a sleep can take up to a minute. `PUBLIC_CAPTURE_ORIGINS` is set to the Vercel production aliases.
 
+Deployment details: <https://relay-ai-crm-kappa.vercel.app/relay-ai-crm-deployment.html> (source: `relay-ai-crm-deployment.html`).
+
 ## Demo data
 
 The deployed demo includes 15 leads across the lead journey, plus linked opportunities, activities, notes, and bookings. To add the same data to another database, run from `backend/` with a reachable `DATABASE_URL`:
@@ -111,6 +113,7 @@ Then re-embed the updated images in `relay-ai-crm-user-flows.html`. The capture 
 ## More
 
 - Client walkthrough: `relay-ai-crm-user-flows.html`
+- Deployment details: `relay-ai-crm-deployment.html`
 - Requirements and PRD: `Requirement.md`, `issues/prd.md`
 - Implementation issues: `issues/`
 - Build progress: `spine.md`
