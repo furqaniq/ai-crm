@@ -22,6 +22,19 @@ Migrations and deterministic seed data run automatically when the backend starts
 | Manager   | manager@demo.com  | Demo@1234 |
 | Sales Rep | rep@demo.com      | Demo@1234 |
 
+## Deployed demo
+
+| Component | URL / host |
+| --- | --- |
+| Frontend | <https://relay-ai-crm-kappa.vercel.app> |
+| Backend API | <https://relay-ai-crm-api.onrender.com> |
+| API health | <https://relay-ai-crm-api.onrender.com/health> |
+| Database | Neon project `relay-ai-crm` (`aws-ap-southeast-1`, PostgreSQL 16) |
+
+Vercel serves the Next.js app from the `frontend/` directory and rewrites `/api/*` to the Render backend, so browser requests and refresh cookies stay on the frontend origin. Render runs `backend/Dockerfile` and applies migrations plus the deterministic seed at startup. Neon holds the production data.
+
+The Render service uses the free plan, so it sleeps after inactivity; the first request after a sleep can take up to a minute. `PUBLIC_CAPTURE_ORIGINS` is set to the Vercel production aliases.
+
 ## Services
 
 | Service  | Tech                        | Port                    |
