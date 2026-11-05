@@ -35,6 +35,16 @@ Vercel serves the Next.js app from the `frontend/` directory and rewrites `/api/
 
 The Render service uses the free plan, so it sleeps after inactivity; the first request after a sleep can take up to a minute. `PUBLIC_CAPTURE_ORIGINS` is set to the Vercel production aliases.
 
+## Demo data
+
+The deployed demo includes 15 leads across the lead journey, plus linked opportunities, activities, notes, and bookings. To add the same data to another database, run from `backend/` with a reachable `DATABASE_URL`:
+
+```bash
+DATABASE_URL=postgres://... npm run seed:demo
+```
+
+The seed is idempotent: it matches leads by email, opportunities by title, and related records by their parent, so rerunning it does not duplicate data. Use `npm run seed:demo -- --dry-run` to validate the inserts and roll them back.
+
 ## Services
 
 | Service  | Tech                        | Port                    |
